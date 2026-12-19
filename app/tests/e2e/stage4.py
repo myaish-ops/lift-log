@@ -164,6 +164,9 @@ def main():
                 pg.get_by_role('button', name='Sign in').click()
 
             def synced(pg):
+                # "Synced" can be left over from an earlier sync: wait until no sync is running too.
+                pg.wait_for_timeout(300)
+                expect(pg.get_by_role('button', name='Sync now')).to_be_enabled(timeout=15000)
                 expect(pg.get_by_role('status').filter(has_text='Synced')).to_be_visible(timeout=15000)
 
             # ---- Phone A: use the app signed out, then sign in.
@@ -190,6 +193,12 @@ def main():
             a.get_by_label('Code').fill('123456')
             a.get_by_role('button', name='Sign in').click()
             synced(a)
+            # Sitting on the Account screen must not keep syncing.
+            before = sum(1 for m, p in fake.calls if p == '/rest/v1/records')
+            a.wait_for_timeout(6000)
+            after = sum(1 for m, p in fake.calls if p == '/rest/v1/records')
+            assert after - before <= 2, f'kept syncing while idle: {after - before} requests in 6 s'
+            print('idle on the Account screen: no repeat syncing')
             assert fake.count('me@example.com', 'sessions') == 1, fake.count('me@example.com', 'sessions')
             assert fake.count('me@example.com', 'sets') >= 3
             assert fake.count('me@example.com', 'settings') == 1  # activePlanId

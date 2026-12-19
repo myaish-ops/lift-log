@@ -150,7 +150,10 @@ function SignedIn({ user }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { getMeta('syncUser').then((o) => setOwner(o ?? null)); syncNow(); }, [user.id, s.state]);
+  // Who this phone's data belongs to: re-read when a sync finishes, since the first sync claims it.
+  useEffect(() => { getMeta('syncUser').then((o) => setOwner(o ?? null)); }, [user.id, s.state]);
+  // One sync when the screen opens. (Not on every status change: that loops.)
+  useEffect(() => { syncNow(); }, [user.id]);
 
   if (owner === undefined) return <section class="card" aria-busy="true" />;
 
