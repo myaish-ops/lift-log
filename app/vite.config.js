@@ -7,13 +7,14 @@ export default defineConfig({
     preact(),
     // Caches the app so it opens and logs workouts with no signal.
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // src/lib/updates.js decides when a new version takes over
       manifest: false, // public/manifest.webmanifest is used as is
-      injectRegister: 'script',
+      injectRegister: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        clientsClaim: true, // the first visit works offline straight away
       },
     }),
   ],
