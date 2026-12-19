@@ -1,23 +1,28 @@
-// A tiny hash router: #/today, #/history, #/progress, #/plans.
+// A tiny hash router: #/today, #/log/<id>, #/summary/<id>, #/history, #/session/<id>, #/progress, #/plans.
 // Hash routes work on any static host with no rewrite rules.
 import { useEffect, useState } from 'preact/hooks';
 
-export const ROUTES = ['today', 'history', 'progress', 'plans'];
+export const TABS = ['today', 'history', 'progress', 'plans'];
+const SCREENS = [...TABS, 'log', 'summary', 'session'];
 const DEFAULT = 'today';
 
-export function currentRoute(hash = window.location.hash) {
-  const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  return ROUTES.includes(name) ? name : DEFAULT;
+export function parseRoute(hash = window.location.hash) {
+  const [name = '', param = null] = hash.replace(/^#\/?/, '').split(/[?]/)[0].split('/');
+  return SCREENS.includes(name) ? { name, param } : { name: DEFAULT, param: null };
 }
 
 export function useRoute() {
-  const [route, setRoute] = useState(currentRoute());
+  const [route, setRoute] = useState(parseRoute());
   useEffect(() => {
-    const onChange = () => setRoute(currentRoute());
+    const onChange = () => setRoute(parseRoute());
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
   return route;
 }
 
-export const href = (name) => `#/${name}`;
+export const href = (name, param) => (param ? `#/${name}/${param}` : `#/${name}`);
+export const go = (name, param) => { window.location.hash = href(name, param); };
+
+/** Which tab a screen belongs to, for the tab bar. */
+export const tabFor = (name) => ({ log: 'today', summary: 'today', session: 'history' }[name] ?? name);

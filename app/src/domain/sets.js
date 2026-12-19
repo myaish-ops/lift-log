@@ -6,7 +6,7 @@
 //   lightDay: boolean,           // tagged as a planned easy session
 //   kind: 'weighted' | 'bodyweight' | 'assisted' | 'distance' | 'time',
 //   target: parseTarget(...) result or null,
-//   sets: [{ kind: 'working' | 'warmup', loadKg, reps, distanceM, durationS, completed }]
+//   sets: [{ kind: 'working' | 'warmup' | 'drop', loadKg, reps, distanceM, durationS, completed }]
 // }
 // For 'bodyweight', loadKg is added weight (0 when none).
 // For 'assisted', loadKg is the assistance: less is better.
@@ -17,11 +17,11 @@ export const KINDS = ['weighted', 'bodyweight', 'assisted', 'distance', 'time'];
 
 const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 
-/** Completed working sets with usable numbers. Warm-ups and unticked sets never count. */
+/** Completed working sets with usable numbers. Warm-ups, drop sets and unticked sets never count. */
 export function countedSets(exposure) {
   const kind = exposure.kind ?? 'weighted';
   return (exposure.sets ?? []).filter((s) => {
-    if (!s || s.kind === 'warmup' || s.completed !== true) return false;
+    if (!s || (s.kind ?? 'working') !== 'working' || s.completed !== true) return false;
     if (kind === 'distance') return isNum(s.distanceM) && s.distanceM > 0;
     if (kind === 'time') return isNum(s.durationS) && s.durationS > 0;
     return Number.isInteger(s.reps) && s.reps > 0 && isNum(s.loadKg ?? 0) && (s.loadKg ?? 0) >= 0;

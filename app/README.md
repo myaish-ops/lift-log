@@ -4,7 +4,18 @@ Your training. Measured over time.
 
 This folder holds Lift Log v2. The current app (`/index.html` at the repo root) is not touched by anything here.
 
-## Status: Stage 1, calculation engine
+## Status: Stage 2, logging on the phone
+
+The app (Vite + Preact) logs workouts on the device with no signal needed:
+
+- **Today**: next day in rotation, pick another day, what to beat, this week.
+- **Logger**: grey hints from last time (one tap on an empty set repeats them), warm-up and drop sets, rest timer read from the plan's notes, "+" when a set beats last time, autosave to IndexedDB.
+- **Summary**: records (measured vs estimated), progressed/held/dropped per exercise, light-day tag.
+- **History** and **Plans** (read-only view of the active plan). Offline via a service worker.
+
+Data lives in IndexedDB (`src/data/`). Cloud sync arrives in Stage 4.
+
+## Calculation engine (Stage 1)
 
 `src/domain/` holds every calculation the app makes, as plain JavaScript with no dependencies and no UI code:
 
@@ -28,7 +39,10 @@ Needs Node 20 or later. No install step.
 
 ```sh
 cd app
-npm run test:unit
+npm ci
+npm test        # unit tests
+npm run dev     # local app
+npm run build   # production build in dist/
 ```
 
 ## Excel template

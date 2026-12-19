@@ -8,11 +8,11 @@ const TABS = [
   { route: 'plans', label: 'Plans' },
 ];
 
-export function TabBar({ route }) {
+export function TabBar({ active }) {
   return (
     <nav class="tabbar" aria-label="Main">
       {TABS.map((t) => (
-        <a key={t.route} href={href(t.route)} aria-current={route === t.route ? 'page' : undefined}>
+        <a key={t.route} href={href(t.route)} aria-current={active === t.route ? 'page' : undefined}>
           <Icon name={t.route} />
           {t.label}
         </a>

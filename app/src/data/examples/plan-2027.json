@@ -1,0 +1,347 @@
+[
+ [
+  "My workout plan",
+  null,
+  null
+ ],
+ [
+  "Type each day's name on a green row, then its exercises underneath. Delete days you don't need. See the Example sheet for ideas.",
+  null,
+  null
+ ],
+ [
+  "Exercise",
+  "Sets × reps",
+  "Notes (optional)"
+ ],
+ [
+  "Monday – Upper (upper chest + lats)",
+  null,
+  null
+ ],
+ [
+  "Incline dumbbell press",
+  "3x8-10",
+  "Rest 2.5–3 min · stop 1–2 reps short of failure"
+ ],
+ [
+  "Chest-supported row (straight grip)",
+  "3x8-10",
+  "Rest 2–2.5 min · elbows ~45°, squeeze mid-back"
+ ],
+ [
+  "Flat dumbbell bench press",
+  "3x8-10",
+  "Rest 2 min"
+ ],
+ [
+  "Neutral-grip lat pulldown",
+  "3x10-12",
+  "Rest 2 min · elbows down to hips"
+ ],
+ [
+  "Dumbbell pullover",
+  "2x10-12",
+  "Rest 90 s · slow stretch at the bottom"
+ ],
+ [
+  "Leaning dumbbell lateral raise",
+  "3x12-15",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Incline dumbbell curl",
+  "2x10-12",
+  "Rest 60–90 s · last set to failure"
+ ],
+ [
+  "Rope triceps pushdown",
+  "2x10-12",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Incline treadmill walk",
+  "1x900-1200 s",
+  "15–20 min after lifting · 10–12% incline, ~5–5.5 km/h, easy pace"
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  "Tuesday – Lower (quads) + abs",
+  null,
+  null
+ ],
+ [
+  "Barbell squat",
+  "4x6-10",
+  "Pyramid 10→8→8→6, add weight each set (e.g. 65→70→72.5→75 kg) · Rest 3 min"
+ ],
+ [
+  "Hack squat (feet middle)",
+  "3x10-12",
+  "Rest 2 min · full depth"
+ ],
+ [
+  "Bulgarian split squat",
+  "2x8-10 each leg",
+  "Rest 90 s"
+ ],
+ [
+  "Leg extension",
+  "2x12-15",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Lying leg curl",
+  "2x10-12",
+  "Rest 60–90 s"
+ ],
+ [
+  "Standing calf raise",
+  "4x10-15",
+  "Rest 60 s · 1 s pause at the bottom"
+ ],
+ [
+  "Kneeling cable crunch",
+  "3x10-15",
+  "Rest 60 s · add weight at 3x15"
+ ],
+ [
+  "Hanging knee raise",
+  "2x10-15",
+  "Rest 60 s · move to straight-leg raises at 2x15"
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  "Wednesday – Pull (mid back + lats)",
+  null,
+  null
+ ],
+ [
+  "Pull-ups",
+  "3x6-10",
+  "Rest 2.5–3 min · add 2.5 kg once you hit 3x10"
+ ],
+ [
+  "Smith machine row",
+  "3x8-10",
+  "Rest 2–2.5 min · torso ~45°, pull to lower ribs (T-bar row as swap)"
+ ],
+ [
+  "Seated cable row",
+  "3x10-12",
+  "Rest 2 min · hold the squeeze 1 s"
+ ],
+ [
+  "Lat pulldown (regular grip)",
+  "3x8-12",
+  "Rest 2 min"
+ ],
+ [
+  "Straight-arm cable pulldown",
+  "2x12-15",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Incline bench rear-delt raise",
+  "3x12-15",
+  "Rest 60 s · last set to failure"
+ ],
+ [
+  "EZ-bar curl",
+  "2x8-10",
+  "Rest 90 s"
+ ],
+ [
+  "Rope hammer curl",
+  "2x10-12",
+  "Rest 60 s · last set to failure + drop set"
+ ],
+ [
+  "Incline treadmill walk",
+  "1x900-1200 s",
+  "15–20 min after lifting · 10–12% incline, ~5–5.5 km/h, easy pace"
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  "Thursday – Push (upper chest) + abs",
+  null,
+  null
+ ],
+ [
+  "Incline barbell press",
+  "4x6-12",
+  "Pyramid 12→10→8→6-8, add weight each set (e.g. 60→60→65→65 kg) · Rest 3 min"
+ ],
+ [
+  "Incline chest press machine",
+  "2x8-12",
+  "Rest 2 min"
+ ],
+ [
+  "Low-to-high cable fly",
+  "2x12-15",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Seated dumbbell shoulder press",
+  "2x8-10",
+  "Rest 2 min · straight sets"
+ ],
+ [
+  "Behind-the-body cable lateral raise",
+  "3x12-15",
+  "Rest 60 s · last set to failure + drop set"
+ ],
+ [
+  "Dips",
+  "2x8-12",
+  "Rest 2 min · lean forward slightly · add 2.5 kg at 2x12"
+ ],
+ [
+  "Overhead rope triceps extension",
+  "2x10-12",
+  "Rest 60–90 s · last set to failure"
+ ],
+ [
+  "Push-up plus",
+  "3x12-15",
+  "Rest 60 s · spread shoulder blades at the top, hold 1 s"
+ ],
+ [
+  "Ab wheel rollout",
+  "3x6-12",
+  "Rest 60–90 s · ribs down, no low-back sag"
+ ],
+ [
+  "Cable woodchop",
+  "2x12 each side",
+  "Rest 60 s · rotate through the trunk"
+ ],
+ [
+  "Friday – Lower (posterior chain)",
+  null,
+  null
+ ],
+ [
+  "Conventional deadlift",
+  "4x5-8",
+  "Pyramid 8→6→5→5, add weight each set (e.g. 95→100→105→110 kg) · Rest 3–4 min"
+ ],
+ [
+  "Romanian deadlift",
+  "2x8-10",
+  "Rest 2–2.5 min · hips back"
+ ],
+ [
+  "Hip thrust",
+  "3x8-10",
+  "Rest 2 min · 1 s pause at the top"
+ ],
+ [
+  "Lying leg curl",
+  "3x10-15",
+  "Rest 60–90 s · last set to failure + drop set"
+ ],
+ [
+  "Walking lunges",
+  "2x10 each leg",
+  "Rest 90 s"
+ ],
+ [
+  "Standing calf raise",
+  "3x12-15",
+  "Rest 60 s · last set to failure"
+ ],
+ [
+  "Dumbbell lateral raise",
+  "3x15-20",
+  "Rest 60 s · light and strict, last set to failure"
+ ],
+ [
+  "Farmer carries",
+  "2x30-40 m",
+  "Rest 90 s · heavy, tall posture"
+ ],
+ [
+  "Incline treadmill walk",
+  "1x900-1200 s",
+  "15–20 min after lifting · 10–12% incline, ~5–5.5 km/h, easy pace"
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ],
+ [
+  null,
+  null,
+  null
+ ]
+]
