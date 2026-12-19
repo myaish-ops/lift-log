@@ -32,11 +32,17 @@ function readSteps(text, sep = ARROW) {
  * dashes count as steps only with three or more numbers ("12-10-8-6").
  */
 export function stepsFromCell(cell) {
-  const s = String(cell ?? '').trim();
+  let s = String(cell ?? '').trim();
   if (!s) return null;
+  // "4×8-6-5-5": a set count in front of three or more steps is the same pyramid.
+  const counted = s.match(/^(\d{1,2})\s*[x×*]\s*(\d{1,3}(?:\s*[-–—,/→]\s*\d{1,3}){2,})$/i);
+  if (counted) s = counted[2];
   const arrowed = readSteps(s);
   if (arrowed) return arrowed;
   const dashed = s.split(/\s*[-–—]\s*/);
+  if (counted && dashed.length >= 3 && dashed.every((d) => /^\d{1,3}$/.test(d))) {
+    return dashed.map((d) => ({ min: Number(d), max: Number(d) }));
+  }
   if (dashed.length >= 3 && dashed.every((d) => /^\d{1,3}$/.test(d))) {
     return dashed.map((d) => ({ min: Number(d), max: Number(d) }));
   }

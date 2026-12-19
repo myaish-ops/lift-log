@@ -14,7 +14,9 @@ import { formatSteps } from '../domain/pyramid.js';
 import { Icon } from '../ui/Icon.jsx';
 import { ExercisePicker } from '../ui/ExercisePicker.jsx';
 import { AiImport } from './AiImport.jsx';
+import { saveFile, loadTemplate } from '../lib/saveFile.js';
 import { go, href } from '../router.js';
+import { AI_IMPORT_ENABLED } from '../config.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -239,6 +241,14 @@ export function PlanEditor({ id }) {
   }
 
   const { draft, issues } = state;
+  const jumpTo = (exUid) => {
+    const el = document.getElementById(`ex-${exUid}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1600);
+    el.querySelector('input')?.focus({ preventScroll: true });
+  };
   const update = (fn) => setState((s) => {
     const next = structuredClone(s.draft);
     fn(next);
@@ -312,8 +322,21 @@ export function PlanEditor({ id }) {
             <h2 class="h2">Check these</h2>
             <button class="btn-small" onClick={() => setState((s) => ({ ...s, issues: [] }))}>Done</button>
           </div>
-          <p class="muted small">We read your plan below. These bits weren't clear. Fix them in the plan, then tap Done.</p>
-          <ul class="issues">{issues.map((i) => <li key={`${i.row}-${i.message}`}>{i.message}</li>)}</ul>
+          <p class="muted small">Your plan is below. These need a quick fix: tap one to go to it. Exercises still missing sets or reps are marked in the plan.</p>
+          <ul class="issues">{issues.map((i) => {
+            const target = i.name && draft.days.flatMap((d) => d.exercises).find((e) => e.name === i.name);
+            return (
+              <li key={`${i.row}-${i.message}`}>
+                {target ? <button class="issue-link" onClick={() => jumpTo(target.uid)}>{i.message}</button> : i.message}
+              </li>
+            );
+          })}</ul>
+          {state.source === 'text' && state.sourceText && AI_IMPORT_ENABLED && (
+            <button class="btn-secondary" onClick={() => {
+              try { sessionStorage.setItem('liftlog-ai-text', state.sourceText); } catch { /* private mode */ }
+              go('import');
+            }}><Icon name="sparkle" size={16} />Let AI read it instead</button>
+          )}
         </section>
       )}
 
@@ -409,11 +432,11 @@ function ExerciseRow({ ex, first, last, onChange, onMove, onRemove, onRename }) 
   };
 
   return (
-    <div class="ed-ex">
+    <div class={`ed-ex${missing ? ' needs' : ''}`} id={`ex-${ex.uid}`}>
       <div class="row-between">
         <button class="ed-name" onClick={onRename} aria-label={`Change exercise ${ex.name || 'with no name'}`}>
           <span>{ex.group ? <span class="tag tag-left">{ex.group}</span> : null}{ex.name || 'Choose exercise'}</span>
-          {!ex.libKey && ex.name && <span class="muted small">Not in the library</span>}
+          {!ex.libKey && ex.name && <span class="muted small">Not in the library · tap to pick a match</span>}
         </button>
         <div class="row-gap-4">
           <button class="icon-btn small" aria-label={`Move ${ex.name} up`} disabled={first} onClick={() => onMove(-1)}><Icon name="up" size={16} /></button>
@@ -461,15 +484,20 @@ function ExerciseRow({ ex, first, last, onChange, onMove, onRemove, onRename }) 
 
 // ---------- bring a plan in ----------
 
+// Notes handed from the editor's "Let AI read it instead" (kept for this tab only).
+const AI_HANDOFF = 'liftlog-ai-text';
+const takeHandoff = () => { try { const t = sessionStorage.getItem(AI_HANDOFF); sessionStorage.removeItem(AI_HANDOFF); return t; } catch { return null; } };
+
 export function ImportPlan() {
-  const [mode, setMode] = useState('text');
+  const [handoff] = useState(takeHandoff);
+  const [mode, setMode] = useState(handoff ? 'ai' : 'text');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const openInEditor = async (draft, issues, source, name = '') => {
+  const openInEditor = async (draft, issues, source, name = '', sourceText = '') => {
     if (!draft.days.length) { setError(issues.map((i) => i.message).join(' ') || 'No exercises found.'); return; }
-    await setMeta(draftKey('new'), { draft: { ...draft, name: draft.name || name }, issues, source, fresh: true });
+    await setMeta(draftKey('new'), { draft: { ...draft, name: draft.name || name }, issues, source, sourceText, fresh: true });
     go('edit', 'new');
   };
 
@@ -478,7 +506,7 @@ export function ImportPlan() {
     if (!text.trim()) { setError('Type or paste your plan first'); return; }
     const custom = await listCustomExercises();
     const { draft, issues } = draftFromText(text, custom);
-    await openInEditor(draft, issues, 'text');
+    await openInEditor(draft, issues, 'text', '', text);
   };
 
   const readFile = async (file) => {
@@ -514,7 +542,7 @@ export function ImportPlan() {
       <Header kicker="Bring your plan" title="Import" back={href('plans')} />
       <div class="segmented" role="tablist" aria-label="How to bring your plan">
         {[['text', 'text', 'Type or paste'], ['file', 'upload', 'Spreadsheet'], ['ai', 'sparkle', 'Photo or messy notes']].map(([k, icon, label]) => (
-          <button key={k} role="tab" aria-selected={mode === k} class={mode === k ? 'on' : ''} onClick={() => { setMode(k); setError(''); }}>
+          <button key={k} role="tab" aria-selected={mode === k} class={mode === k ? 'on' : ''} onClick={() => { setMode(k); setError(''); if (k === 'file') loadTemplate().catch(() => {}); }}>
             <Icon name={icon} size={16} />{label}
           </button>
         ))}
@@ -538,7 +566,10 @@ export function ImportPlan() {
       {mode === 'file' && (
         <section class="card stack-3">
           <p class="muted body">Use the Lift Log template, or any sheet with Exercise, Sets × reps and Notes columns.</p>
-          <a class="btn-secondary" href="/templates/lift-log-plan-template.xlsx" download><Icon name="down" size={16} />Download the template</a>
+          <button class="btn-secondary" onClick={async () => {
+            setError('');
+            try { await saveFile('Lift Log plan template.xlsx', await loadTemplate()); } catch (e) { setError(e.message); }
+          }}><Icon name="down" size={16} />Get the template</button>
           <label class={`btn-primary file-btn${busy ? ' disabled' : ''}`}>
             <Icon name="upload" size={18} />{busy ? 'Reading…' : 'Choose a file'}
             <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={(e) => readFile(e.currentTarget.files?.[0])} />
@@ -548,7 +579,7 @@ export function ImportPlan() {
         </section>
       )}
 
-      {mode === 'ai' && <AiImport onDraft={(draft, issues) => openInEditor(draft, issues, 'ai')} />}
+      {mode === 'ai' && <AiImport initialText={handoff ?? ''} onDraft={(draft, issues) => openInEditor(draft, issues, 'ai')} />}
     </main>
   );
 }

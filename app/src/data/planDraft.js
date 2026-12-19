@@ -47,9 +47,17 @@ export function draftFromRows(rows, custom = []) {
 
 const DAY_WORDS = /^(day\s*\d+|week\s*\d+|mon(day)?|tue(s|sday)?|wed(nesday)?|thu(rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?|upper|lower|push|pull|legs?|full body|rest)\b/i;
 const SETS = String.raw`\d{1,2}\s*(?:x|×|\*|sets? of|sets? x|sets?)\s*`;
-const AMOUNT = String.raw`(?:amrap|max|to failure|\d+(?:[.,]\d+)?(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?(?:\s*(?:min|mins|minutes|sec|secs|seconds|s|metres|meters|m|km))?(?:\s*(?:each|per)\s+(?:side|leg|arm))?)`;
+const SHOUTED = (line) => /[A-Z]{2}/.test(line) && line === line.toUpperCase() && !/\d\s*[x×]/i.test(line);
+const AMOUNT = String.raw`(?:amrap|max reps|max|to failure|till failure|until failure|failure|\d+(?:[.,]\d+)?(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?(?:\s*(?:min|mins|minutes|sec|secs|seconds|s|metres|meters|m|km))?(?:\s*(?:each|per)\s+(?:side|leg|arm))?)`;
 const STEPS = String.raw`\d{1,3}(?:\s*(?:→|->|,|\/)\s*\d{1,3}){2,}(?:\s*-\s*\d{1,3})?`;
-const CELL = new RegExp(String.raw`(?:^|\s)(${SETS}${AMOUNT}|${STEPS})(?=\s|$|[,;|(]|·)`, 'i');
+// "4×8-6-5-5": a set count and three or more steps (a pyramid).
+const COUNTED_STEPS = String.raw`\d{1,2}\s*(?:x|×|\*)\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3}){2,}`;
+// "3 sets" with no reps (asked about later).
+const SETS_ONLY = String.raw`\d{1,2}\s*sets?`;
+// "15–20 minutes", "45 s": one timed set.
+const TIME_ONLY = String.raw`\d+(?:[.,]\d+)?(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?\s*(?:min|mins|minutes|sec|secs|seconds)`;
+// The cell can follow a space, a dash or a colon: "Curl 3x10", "Curl – 3x10", "curl-3x10-12".
+const CELL = new RegExp(String.raw`(?:^|[\s\-–—:])(${COUNTED_STEPS}|${SETS}${AMOUNT}|${STEPS}|${SETS_ONLY}|${TIME_ONLY})(?=\s|$|[,;|(]|·)`, 'i');
 
 /**
  * Typed or pasted text → rows in the template layout, read on the phone.
@@ -117,9 +125,9 @@ export function rowsFromText(text) {
       continue;
     }
 
-    const headingish = /:$/.test(line) || /^#+\s/.test(line) || (DAY_WORDS.test(line) && !CELL.test(line));
+    const headingish = /:$/.test(line) || /^#+\s/.test(line) || ((DAY_WORDS.test(line) || SHOUTED(line)) && !CELL.test(line));
     if (headingish) {
-      rows.push([line.replace(/^#+\s*/, '').replace(/:$/, '').trim(), null, null]);
+      rows.push([line.replace(/^#+\s*/, '').replace(/:$/, '').trim(), null, null, 'heading']);
       newDay();
       continue;
     }
@@ -146,29 +154,47 @@ export function rowsFromText(text) {
 
     const cells = readExerciseLine(line2);
     if (!cells) {
-      // No sets × reps: an exercise we know (asked about later), otherwise a day heading.
+      // No sets × reps: an exercise we know (asked about later); otherwise decided below.
       if (explicit || matchExercise(line) || group) pushExercise([line2, null, null], explicit ? null : group);
-      else { rows.push([line, null, null]); newDay(); }
+      else rows.push([line, null, null, 'maybe']);
       continue;
     }
     pushExercise(cells, explicit ? null : group);
   }
-  return rows;
+  return tidyHeadings(rows);
 }
 
-/** Text → draft, the same way a spreadsheet is read. Headings with nothing under them are asked about, not dropped. */
-export function draftFromText(text, custom = []) {
-  const rows = rowsFromText(text);
-  const result = draftFromRows(rows, custom);
-  const kept = new Set(result.draft.days.map((d) => d.name));
-  rows.forEach((r, i) => {
-    if (i === 0 || r[1] || r[2] || r[3]) return;
-    const next = rows[i + 1];
-    if (!kept.has(r[0]) && (!next || (!next[1] && !next[3]))) {
-      result.issues.push({ row: i + 1, level: 'question', message: `"${r[0]}" has nothing under it, so it was left out. Add it as an exercise if it is one.` });
+/**
+ * Settles lines that could be a day name or an exercise, so nothing typed is ever dropped:
+ * a line followed by exercises is a day name; a line followed by nothing is an exercise
+ * (to be given sets and reps). Two day names in a row ("DAY 4", "Shoulders and Core") join up.
+ */
+function tidyHeadings(rows) {
+  const out = [rows[0]];
+  const isExercise = (r) => r && r[3] === 'exercise';
+  for (let i = 1; i < rows.length; i += 1) {
+    const r = rows[i];
+    if (r[3] === 'maybe') {
+      let j = i + 1;
+      while (rows[j] && rows[j][3] === 'maybe') j += 1;
+      r[3] = isExercise(rows[j]) && j === i + 1 ? 'heading' : 'exercise';
+      if (r[3] === 'exercise') { out.push([r[0], null, null, 'exercise']); continue; }
     }
-  });
-  return result;
+    if (r[3] === 'heading') {
+      const prev = out[out.length - 1];
+      if (prev && prev[3] === 'heading') { prev[0] = `${prev[0]} – ${r[0]}`; continue; }
+      out.push([r[0], null, null, 'heading']);
+      continue;
+    }
+    out.push(r);
+  }
+  // The template reader treats a row with only a name (and no "exercise" mark) as a day.
+  return out.map((r) => (r[3] === 'heading' ? [r[0], null, null] : r));
+}
+
+/** Text → draft, the same way a spreadsheet is read. */
+export function draftFromText(text, custom = []) {
+  return draftFromRows(rowsFromText(text), custom);
 }
 
 /**
@@ -196,6 +222,7 @@ export function readCell(text) {
 /** The text the editor shows in the sets × reps box. */
 export function cellText(ex) {
   if (ex.steps?.length) return formatSteps(ex.steps).replace(/ → /g, ', ');
+  if (ex.sets && !ex.target) return `${ex.sets}x`; // sets known, reps to add
   if (!ex.sets || !ex.target) return '';
   return formatTarget(ex.sets, ex.target).replace(' × ', 'x').replace(/–/g, '-');
 }

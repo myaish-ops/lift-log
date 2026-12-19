@@ -48,7 +48,7 @@ with sync_playwright() as p:
     expect(pg.get_by_role('heading', name='Check these')).to_be_visible(timeout=15000)
     assert 0 < sent.get('image_len', 0) < 6_000_000, sent
     qs = pg.locator('.issues li').all_inner_texts()
-    assert qs == ['Is "Row" a barbell row or a cable row?', 'How many sets and reps for Row?'], qs
+    assert qs == ['Is "Row" a barbell row or a cable row?', 'Row: add sets and reps, like 3x10.'], qs
     assert pg.get_by_label('Plan name').input_value() == 'Photo plan'
     b.close()
 assert not errs, errs

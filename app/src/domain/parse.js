@@ -45,7 +45,7 @@ export function parseTarget(input) {
   if (raw === '') return null;
   const s = raw.toLowerCase();
 
-  if (/^(amrap|max|max reps)$/.test(s)) return { kind: 'amrap' };
+  if (/^(amrap|max|max reps|failure|to failure|till failure|until failure)$/.test(s)) return { kind: 'amrap' };
 
   const perSide = s.match(/^(.+?)\s*(?:each (?:leg|side|arm)|per (?:leg|side|arm)|\/\s*(?:leg|side|arm))$/);
   if (perSide) {
@@ -94,6 +94,9 @@ export function parseSetsReps(input) {
   if (typeof input !== 'string') return null;
   const s = input.trim().replace(/\s+/g, ' ');
   if (s === '') return null;
+  // "3 sets" with no reps: the set count is known, the target isn't.
+  const setsOnly = s.match(/^(\d{1,2})\s*sets?$/i);
+  if (setsOnly && Number(setsOnly[1]) >= 1 && Number(setsOnly[1]) <= 20) return { sets: Number(setsOnly[1]), target: null };
   const m = s.match(/^(\d{1,2})\s*(?:x|×|\*|sets? of|sets? x|sets?)\s*(.+)$/i);
   if (m) {
     const sets = Number(m[1]);

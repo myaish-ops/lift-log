@@ -44,7 +44,7 @@ const RAW = [
   ['Chest press machine', 'weighted', 'machine', 'chest', 'front_delts triceps', ['machine chest press', 'seated chest press']],
   ['Incline chest press machine', 'weighted', 'machine', 'chest', 'front_delts triceps', ['incline machine press', 'machine incline press']],
   ['Pec deck', 'weighted', 'machine', 'chest', 'front_delts', ['pec deck fly', 'machine fly', 'butterfly']],
-  ['Cable fly', 'weighted', 'cable', 'chest', 'front_delts', ['cable crossover', 'standing cable fly']],
+  ['Cable fly', 'weighted', 'cable', 'chest', 'front_delts', ['cable crossover', 'standing cable fly', 'cable crossover fly', 'cable chest fly', 'cable crossover chest fly']],
   ['Low-to-high cable fly', 'weighted', 'cable', 'chest', 'front_delts', ['low to high fly', 'low cable fly']],
   ['High-to-low cable fly', 'weighted', 'cable', 'chest', '', ['high to low fly', 'high cable fly']],
   ['Push-up', 'bodyweight', 'bodyweight', 'chest', 'front_delts triceps', ['pushup', 'press up']],
@@ -74,7 +74,7 @@ const RAW = [
   ['Incline bench rear-delt raise', 'weighted', 'dumbbell', 'rear_delts', 'upper_back', ['incline rear delt raise', 'chest supported rear delt raise']],
   ['Reverse pec deck', 'weighted', 'machine', 'rear_delts', 'upper_back', ['reverse pec deck fly', 'rear delt machine']],
   ['Cable rear-delt fly', 'weighted', 'cable', 'rear_delts', 'upper_back', ['cable reverse fly']],
-  ['Face pull', 'weighted', 'cable', 'rear_delts', 'upper_back traps', ['rope face pull']],
+  ['Face pull', 'weighted', 'cable', 'rear_delts', 'upper_back traps', ['rope face pull', 'cable face pull']],
 
   // ---- back
   ['Pull-ups', 'bodyweight', 'bodyweight', 'lats', 'biceps upper_back', ['pull up', 'pullup', 'wide grip pull up']],
@@ -111,9 +111,9 @@ const RAW = [
   ['Bayesian cable curl', 'weighted', 'cable', 'biceps', '', ['behind the body cable curl']],
   ['Concentration curl', 'weighted', 'dumbbell', 'biceps', '', []],
   ['Spider curl', 'weighted', 'dumbbell', 'biceps', '', []],
-  ['Reverse curl', 'weighted', 'ez-bar', 'forearms biceps', '', ['reverse grip curl']],
+  ['Reverse curl', 'weighted', 'ez-bar', 'forearms biceps', '', ['reverse grip curl', 'reverse grip ez bar curl', 'ez bar reverse curl', 'reverse ez bar curl']],
   ['Wrist curl', 'weighted', 'dumbbell', 'forearms', '', []],
-  ['Rope triceps pushdown', 'weighted', 'cable', 'triceps', '', ['rope pushdown', 'triceps rope pushdown', 'rope tricep pushdown']],
+  ['Rope triceps pushdown', 'weighted', 'cable', 'triceps', '', ['rope pushdown', 'triceps rope pushdown', 'rope tricep pushdown', 'rope triceps extension', 'rope tricep extension', 'rope extension']],
   ['Triceps pushdown', 'weighted', 'cable', 'triceps', '', ['tricep pushdown', 'bar pushdown', 'cable pushdown', 'v bar pushdown', 'pushdown', 'push down']],
   ['Overhead rope triceps extension', 'weighted', 'cable', 'triceps', '', ['overhead cable triceps extension', 'overhead rope extension', 'overhead tricep extension']],
   ['Overhead dumbbell triceps extension', 'weighted', 'dumbbell', 'triceps', '', ['dumbbell overhead extension', 'seated overhead triceps extension']],
@@ -155,7 +155,7 @@ const RAW = [
   ['Cable glute kickback', 'weighted', 'cable', 'glutes', '', ['glute kickback', 'cable kickback']],
   ['Hip abduction machine', 'weighted', 'machine', 'glutes', '', ['hip abduction', 'abductor machine']],
   ['Hip adduction machine', 'weighted', 'machine', 'adductors', '', ['hip adduction', 'adductor machine']],
-  ['Lying leg curl', 'weighted', 'machine', 'hamstrings', 'calves', ['leg curl', 'prone leg curl']],
+  ['Lying leg curl', 'weighted', 'machine', 'hamstrings', 'calves', ['leg curl', 'prone leg curl', 'hamstring curl', 'lying hamstring curl']],
   ['Seated leg curl', 'weighted', 'machine', 'hamstrings', '', []],
   ['Nordic curl', 'bodyweight', 'bodyweight', 'hamstrings', '', ['nordic hamstring curl']],
   ['Kettlebell swing', 'weighted', 'kettlebell', 'glutes hamstrings', 'lower_back', ['kb swing']],
@@ -257,7 +257,53 @@ export function matchExercise(name, custom = []) {
     if (own) return own;
     if (BY_NAME.has(k)) return BY_NAME.get(k);
   }
-  return null;
+  return looseMatch(name, custom);
+}
+
+// Words that don't change which lift it is.
+const FILLER = new Set(['the', 'a', 'with', 'on', 'using', 'and', 'of', 'exercise', 'standing', 'seated', 'machine']);
+const SPELLING = { tricep: 'triceps', bicep: 'biceps', hammy: 'hamstring', hamstrings: 'hamstring', db: 'dumbbell', bb: 'barbell', kb: 'kettlebell', ez: 'ez', pushdowns: 'pushdown', dumbell: 'dumbbell', 'pull-up': 'pull up' };
+const wordsOf = (t) => normName(t).split(' ').map((w) => SPELLING[w] ?? (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)).filter((w) => w && !FILLER.has(w));
+
+/**
+ * A name written a little differently: "Cable face pulls" → Face pull, "Hamstring curls" → Lying leg curl.
+ * Every word of a library name (or alias) must be in what was typed; the longest such name wins.
+ * Two-word names at least, so "Curl" alone or "Row" alone don't grab a random lift.
+ */
+function looseMatch(name, custom) {
+  const typed = new Set(wordsOf(String(name ?? '').replace(/\([^)]*\)/g, ' ')));
+  if (typed.size < 2) return null;
+  let best = null;
+  let bestLen = 1;
+  for (const ex of [...custom, ...LIBRARY]) {
+    for (const n of [ex.name, ...(ex.aliases ?? [])]) {
+      const w = wordsOf(n);
+      if (w.length > bestLen && w.every((x) => typed.has(x))) { best = ex; bestLen = w.length; }
+    }
+  }
+  // Only when the match covers most of what was typed; otherwise it's a different lift.
+  return best && bestLen >= typed.size - 1 ? best : null;
+}
+
+/** Muscle groups for browsing the library. */
+export const GROUPS = [
+  ['chest', 'Chest', ['chest']],
+  ['back', 'Back', ['lats', 'upper_back', 'traps', 'lower_back']],
+  ['shoulders', 'Shoulders', ['front_delts', 'side_delts', 'rear_delts']],
+  ['arms', 'Arms', ['biceps', 'triceps', 'forearms']],
+  ['legs', 'Legs', ['quads', 'hamstrings', 'glutes', 'adductors', 'calves']],
+  ['core', 'Core', ['abs', 'obliques']],
+  ['cardio', 'Cardio', []],
+];
+
+/** The group an exercise is browsed under: its first main muscle, or Cardio for timed and distance work. */
+export function groupOf(ex) {
+  if (ex.kind === 'time' || ex.kind === 'distance' || ex.equipment === 'cardio') {
+    if (!ex.primary?.length || ex.equipment === 'cardio') return 'cardio';
+  }
+  const first = ex.primary?.[0];
+  const g = GROUPS.find(([, , muscles]) => muscles.includes(first));
+  return g ? g[0] : ex.kind === 'time' || ex.kind === 'distance' ? 'cardio' : 'other';
 }
 
 /**

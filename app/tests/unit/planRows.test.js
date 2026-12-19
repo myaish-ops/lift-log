@@ -56,7 +56,7 @@ test('unclear rows become questions, broken rows become errors', () => {
   assert.deepEqual(issues.map((i) => [i.row, i.level]), [
     [2, 'question'], [3, 'question'], [4, 'question'], [5, 'question'], [6, 'error'],
   ]);
-  assert.match(issues[1].message, /How many sets of Face pulls/);
+  assert.match(issues[1].message, /Face pulls: how many sets/);
 });
 
 test('an empty sheet says what to do', () => {

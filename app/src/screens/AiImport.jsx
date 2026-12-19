@@ -23,9 +23,9 @@ async function photoToJpeg(file) {
   return url.slice(url.indexOf(',') + 1);
 }
 
-export function AiImport({ onDraft }) {
+export function AiImport({ onDraft, initialText = '' }) {
   const user = useUser();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [photo, setPhoto] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

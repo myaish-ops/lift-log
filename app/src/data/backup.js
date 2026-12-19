@@ -2,32 +2,22 @@
 import { db, getMeta, setMeta } from './db.js';
 import { SYNCED, SYNCED_SETTINGS } from './syncCore.js';
 import { buildBackup, checkBackup, setsCsv } from './backupCore.js';
+import { saveFile } from '../lib/saveFile.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-function download(name, text, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export async function downloadBackup() {
   const tables = {};
   for (const { table } of SYNCED) tables[table] = await db.table(table).toArray();
   const settings = {};
   for (const k of SYNCED_SETTINGS) settings[k] = await getMeta(k);
-  download(`Lift Log backup ${today()}.json`, JSON.stringify(buildBackup(tables, settings)), 'application/json');
+  return saveFile(`Lift Log backup ${today()}.json`, new Blob([JSON.stringify(buildBackup(tables, settings))], { type: 'application/json' }));
 }
 
 export async function downloadSetsCsv() {
   const csv = setsCsv(await db.sessions.toArray(), await db.sessionExercises.toArray(), await db.sets.toArray());
   // The byte-order mark makes Excel read accented names correctly.
-  download(`Lift Log sets ${today()}.csv`, `\uFEFF${csv}`, 'text/csv');
+  return saveFile(`Lift Log sets ${today()}.csv`, new Blob([`\uFEFF${csv}`], { type: 'text/csv' }));
 }
 
 /** Reads a chosen file and checks it. Nothing is written yet. */

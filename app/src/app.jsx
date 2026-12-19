@@ -22,7 +22,7 @@ export function App() {
   useEffect(() => {
     document.title = `${TITLES[name]} · Lift Log`;
     document.body.classList.toggle('no-tabs', NO_TABS.has(name));
-    window.scrollTo(0, 0);
+    document.querySelector('main')?.scrollTo(0, 0);
   }, [name, param]);
 
   let screen;

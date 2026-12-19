@@ -1,7 +1,7 @@
 // A sheet for choosing an exercise: search the library and your own, or add a new one.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { searchExercises, MUSCLES } from '../data/library.js';
+import { searchExercises, MUSCLES, LIBRARY, GROUPS, groupOf } from '../data/library.js';
 import { listCustomExercises, addCustomExercise } from '../data/plans.js';
 import { Icon } from './Icon.jsx';
 
@@ -16,22 +16,34 @@ const KINDS = [
 export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick, onClose }) {
   const custom = useLive(listCustomExercises, []);
   const [q, setQ] = useState('');
+  const [group, setGroup] = useState('all');
   const [adding, setAdding] = useState(false);
   const input = useRef(null);
 
   useEffect(() => {
-    input.current?.focus();
+    // Don't pop the keyboard on phones: most people browse by muscle there.
+    if (!matchMedia('(pointer: coarse)').matches) input.current?.focus();
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
-    document.body.classList.add('no-scroll');
-    return () => { document.removeEventListener('keydown', onKey); document.body.classList.remove('no-scroll'); };
+    return () => { document.removeEventListener('keydown', onKey); };
   }, []);
 
-  const results = custom ? searchExercises(q, custom, 40) : [];
+  const searching = q.trim() !== '';
+  const inGroup = (ex) => group === 'all' || (group === 'yours' ? ex.custom : groupOf(ex) === group);
+  const results = !custom ? [] : searching
+    ? searchExercises(q, custom, 200).filter(inGroup).slice(0, 60)
+    : [...custom.map((c) => ({ ...c, custom: true })), ...LIBRARY].filter(inGroup);
+  // Browsing (no search): sections by muscle group. Searching: one list, best match first.
+  const sections = searching || group !== 'all'
+    ? [[null, results]]
+    : [...(custom?.length ? [['Yours', results.filter((e) => e.custom)]] : []),
+      ...GROUPS.map(([k, label]) => [label, results.filter((e) => !e.custom && groupOf(e) === k)]),
+      ['Other', results.filter((e) => !e.custom && groupOf(e) === 'other')]].filter(([, list]) => list.length);
+  const chips = [['all', 'All'], ...GROUPS.map(([k, label]) => [k, label]), ...(custom?.length ? [['yours', 'Yours']] : [])];
 
   return (
     <div class="sheet-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label={title}>
+      <div class={`sheet${adding ? '' : ' picker'}`} role="dialog" aria-modal="true" aria-label={title}>
         <div class="row-between">
           <h2 class="h2">{title}</h2>
           <button class="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" size={18} /></button>
@@ -50,14 +62,26 @@ export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick
                 onInput={(e) => setQ(e.currentTarget.value)}
               />
             </label>
-            <div class="sheet-list" role="list">
-              {results.map((ex) => (
-                <button key={ex.key} role="listitem" class="choice" onClick={() => onPick(ex)}>
-                  <span class="choice-name">{ex.name}{ex.custom ? <span class="tag">Yours</span> : null}</span>
-                  <span class="muted small">{muscleLine(ex)}</span>
-                </button>
+            <div class="chips" role="group" aria-label="Muscle group">
+              {chips.map(([k, label]) => (
+                <button key={k} type="button" class={`chip${group === k ? ' on' : ''}`} aria-pressed={group === k} onClick={() => setGroup(k)}>{label}</button>
               ))}
-              {results.length === 0 && <p class="muted body">No match in the library.</p>}
+            </div>
+            <div class="sheet-list">
+              {sections.map(([label, list]) => (
+                <section key={label ?? 'all'} aria-label={label ?? 'Exercises'}>
+                  {label && <h3 class="sheet-section">{label}</h3>}
+                  <div role="list">
+                    {list.map((ex) => (
+                      <button key={ex.key} role="listitem" class="choice" onClick={() => onPick(ex)}>
+                        <span class="choice-name">{ex.name}{ex.custom ? <span class="tag">Yours</span> : null}</span>
+                        <span class="muted small">{muscleLine(ex)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              {results.length === 0 && <p class="muted body">{searching ? 'No match here.' : 'Nothing in this group yet.'}{group !== 'all' && searching ? <> <button class="link-btn" onClick={() => setGroup('all')}>Search all groups</button></> : null}</p>}
             </div>
             <button class="btn-secondary" onClick={() => setAdding(true)}>
               <Icon name="plus" size={16} strokeWidth={2.2} />{q.trim() ? `Add "${q.trim()}" as your own` : 'Add your own exercise'}

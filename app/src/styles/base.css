@@ -10,7 +10,18 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-body { min-height: 100dvh; }
+/* App frame: the page itself never scrolls. #app fills the screen; each screen's <main>
+   scrolls inside it and the tab bar is an ordinary row at the bottom. On iPhone this keeps
+   the tab bar and Save bars in place when the keyboard or a photo picker opens and closes. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top); /* keeps content out from under the status bar */
+  background: var(--bg);
+}
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -24,14 +35,20 @@ a:hover { color: #a6eec4; }
 }
 
 .screen {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + var(--space-8)) var(--space-5)
-    calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-8));
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  /* Content stays 520 px wide on big screens; the whole width scrolls. */
+  padding: var(--space-8) max(var(--space-5), calc((100% - 520px) / 2)) var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
 }
+.screen > * { flex-shrink: 0; }
 
 .kicker {
   font-size: 12px;
@@ -76,10 +93,7 @@ a:hover { color: #a6eec4; }
 }
 
 .tabbar {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  flex: none;
   height: calc(var(--nav-height) + env(safe-area-inset-bottom));
   padding: 6px 12px env(safe-area-inset-bottom);
   background: var(--nav);
@@ -187,7 +201,7 @@ a:hover { color: #a6eec4; }
 .week-dot.today { border: 2px solid var(--text); }
 
 /* ---------- logger ---------- */
-.screen.logger { padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-8)); gap: var(--space-5); }
+.screen.logger { gap: var(--space-5); }
 .logger-head { display: flex; align-items: center; gap: var(--space-3); }
 .logger-title { flex: 1; min-width: 0; text-align: center; }
 .rest { flex-direction: row; align-items: center; gap: var(--space-3); padding: 14px 16px; }
@@ -267,7 +281,6 @@ a:hover { color: #a6eec4; }
 .superset .card.exercise { padding-left: 14px; padding-right: 14px; }
 .superset .action { font-size: 11.5px; white-space: nowrap; }
 .superset-label { color: var(--text-muted); }
-body.no-scroll { overflow: hidden; }
 .sheet-backdrop {
   position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.55);
   display: flex; align-items: flex-end; justify-content: center;
@@ -285,6 +298,26 @@ body.no-scroll { overflow: hidden; }
 }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; outline: none; min-height: var(--tap); }
 .sheet-list { display: flex; flex-direction: column; gap: var(--space-2); }
+/* Exercise picker: header, search and muscle chips stay put; only the list scrolls. */
+.sheet.picker { height: 88dvh; overflow: hidden; }
+.sheet.picker > * { flex-shrink: 0; }
+.sheet.picker > .sheet-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 calc(-1 * var(--space-5)); padding: 0 var(--space-5) var(--space-2); }
+.sheet-list section { display: flex; flex-direction: column; gap: var(--space-2); }
+.sheet-list [role="list"] { display: flex; flex-direction: column; gap: var(--space-2); }
+.sheet-section {
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 0 6px;
+  background: var(--surface); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted);
+}
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--space-5)); padding: 2px var(--space-5);
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips .chip {
+  flex: none; align-self: auto; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--text-muted); font: inherit; font-size: 14px; font-weight: 600;
+}
+.chips .chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
 .tag { margin-left: 8px; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; background: var(--line); color: var(--text-muted); vertical-align: middle; }
 .field { display: flex; flex-direction: column; gap: 6px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .field-label { font-size: 13px; font-weight: 600; color: var(--text-muted); padding: 0; }
@@ -320,7 +353,7 @@ textarea.text-input { min-height: 180px; line-height: 1.45; resize: vertical; }
 .ed-group { width: 104px; flex: none; }
 .link-btn { align-self: flex-start; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; padding: 6px 0; min-height: 32px; }
 .save-bar {
-  position: sticky; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 5;
+  position: sticky; bottom: 8px; z-index: 5;
   display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -342,6 +375,7 @@ textarea.text-input { min-height: 180px; line-height: 1.45; resize: vertical; }
 .sync-line.error { color: var(--drop); opacity: 0.9; }
 /* Screens without the tab bar need only the safe area below them. */
 body.no-tabs .screen { padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-8)); }
+body.no-tabs .save-bar { bottom: 8px; }
 .photo-pick { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); }
 .photo-pick img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: var(--radius-s); background: var(--surface); }
 .photo-pick .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -349,3 +383,13 @@ body.no-tabs .screen { padding-bottom: calc(env(safe-area-inset-bottom) + var(--
 .photo-pick .row-gap-8 { flex-wrap: wrap; }
 .file-btn { min-width: 0; }
 label.btn-small { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Editor fix-it list: each item jumps to its exercise. */
+.issue-link {
+  border: 0; background: transparent; padding: 2px 0; color: inherit; font: inherit; text-align: left;
+  text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer;
+}
+.ed-ex.needs { border-left: 3px solid var(--held); padding-left: 10px; }
+.ed-ex.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0%, 30% { background: var(--surface-2); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .ed-ex.flash { animation: none; outline: 2px solid var(--text-muted); } }

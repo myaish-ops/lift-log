@@ -44,7 +44,7 @@ export function Logger({ id }) {
   const editingPast = session.status === 'completed';
 
   const finish = async () => {
-    if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); window.scrollTo(0, 0); return; }
+    if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!editingPast) await finishSession(id);
     go('summary', id);
   };

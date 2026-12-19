@@ -51,7 +51,7 @@ export function readPlanRows(rows) {
     if (!current) {
       current = { name: 'Day 1', exercises: [] };
       days.push(current);
-      issues.push({ row: rowNo, level: 'question', message: 'Your first exercises have no day name above them. What should this day be called?' });
+      issues.push({ row: rowNo, level: 'question', message: 'The first exercises had no day name above them, so they are in "Day 1". Rename it if you like.' });
     }
 
     if (a.length > MAX_NAME) issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: the exercise name is longer than ${MAX_NAME} characters.` });
@@ -70,22 +70,27 @@ export function readPlanRows(rows) {
         perSide: false,
       };
     }
+    // A single timed or distance entry ("Treadmill 15–20 minutes") is one set.
+    const oneSet = !steps && !parsed?.sets && (target?.kind === 'time' || target?.kind === 'distance') ? 1 : null;
     const exercise = {
       row: rowNo,
       name,
-      sets: steps ? steps.sets : parsed?.sets ?? null,
+      sets: steps ? steps.sets : parsed?.sets ?? oneSet,
       target,
       notes: c.slice(0, MAX_NOTE),
       steps: steps ? steps.reps : null,
       stepLoads: steps?.loads ?? null,
       group: ss ? ss.group : null,
     };
+    const ask = (message) => issues.push({ row: rowNo, level: 'question', name: exercise.name, message });
     if (!b && !steps) {
-      issues.push({ row: rowNo, level: 'question', message: `How many sets and reps for ${exercise.name}?` });
+      ask(`${exercise.name}: add sets and reps, like 3x10.`);
+    } else if (exercise.sets && !exercise.target) {
+      ask(`${exercise.name}: how many reps? It says "${b}", so the sets are filled in.`);
     } else if (exercise.sets === null) {
-      issues.push({ row: rowNo, level: 'question', message: `How many sets of ${exercise.name}? ("${b}" has no set count.)` });
+      ask(`${exercise.name}: how many sets? "${b}" has no set count.`);
     } else if (exercise.target?.kind === 'text') {
-      issues.push({ row: rowNo, level: 'question', message: `What's the target for ${exercise.name}? ("${b}" isn't reps, time or distance.)` });
+      ask(`${exercise.name}: "${b}" isn't reps, time or distance. Write it like 3x10, 3x45 s or 1x20 min.`);
     }
     current.exercises.push(exercise);
   }

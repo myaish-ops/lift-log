@@ -42,7 +42,7 @@ def main():
         pg.get_by_role('textbox', name='Your plan').fill(TEXT)
         pg.get_by_role('button', name='Read it').click()
         expect(pg.get_by_role('heading', name='Check these')).to_be_visible()
-        expect(pg.get_by_text('How many sets and reps for Bench press?')).to_be_visible()
+        expect(pg.get_by_text('Bench press: add sets and reps, like 3x10.')).to_be_visible()
         print('typed import: question shown')
 
         # Saving with gaps lists them.

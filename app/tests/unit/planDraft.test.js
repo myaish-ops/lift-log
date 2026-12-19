@@ -31,7 +31,7 @@ test('typed text becomes days and exercises', () => {
   assert.equal(bench.sets, null);
   assert.equal(plank.kind, 'time');
   // The one thing to ask about: Bench press has no sets.
-  assert.deepEqual(issues.map((i) => i.message), ['How many sets and reps for Bench press?']);
+  assert.deepEqual(issues.map((i) => i.message), ['Bench press: add sets and reps, like 3x10.']);
 });
 
 test('per-side and time targets in text', () => {
@@ -127,7 +127,7 @@ test("the AI reader's answer goes through the same checks as a spreadsheet", () 
   assert.deepEqual([curl.group, push.group, bench.group], ['A', 'A', null]);
   assert.equal(curl.name, 'Cable curl');
   assert.equal(face.sets, null);
-  assert.deepEqual(issues.map((i) => i.message), ['How many sets and reps for Face pull?']);
+  assert.deepEqual(issues.map((i) => i.message), ['Face pull: add sets and reps, like 3x10.']);
   assert.equal(draft.days[1].exercises[0].steps.length, 4);
   assert.equal(rowsFromAi(null).length, 1);
 });

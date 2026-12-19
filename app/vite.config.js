@@ -11,8 +11,10 @@ export default defineConfig({
       manifest: false, // public/manifest.webmanifest is used as is
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,xlsx}'],
         navigateFallback: '/index.html',
+        // Files are never answered with the app page (that made the template download as "true.html").
+        navigateFallbackDenylist: [/^\/templates\//, /\.[a-z0-9]{2,5}$/i],
         cleanupOutdatedCaches: true,
         clientsClaim: true, // the first visit works offline straight away
       },
