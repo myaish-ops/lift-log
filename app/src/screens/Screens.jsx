@@ -1,8 +1,6 @@
 // History, Plans and Progress. Progress fills in at Stage 5.
 import { useLive } from '../lib/useLive.js';
 import { completedSessions } from '../data/sessions.js';
-import { loadActivePlan } from '../data/plans.js';
-import { formatTarget } from '../domain/workout.js';
 import { db } from '../data/db.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
@@ -57,35 +55,6 @@ export function History() {
         </section>
       )}
       <Coming stage="5">Filters by exercise, plan and day.</Coming>
-    </main>
-  );
-}
-
-export function Plans() {
-  const plan = useLive(loadActivePlan);
-  if (plan === undefined) return <main class="screen" aria-busy="true" />;
-  return (
-    <main class="screen">
-      <Header kicker="Your programme" title="Plans" />
-      {!plan ? (
-        <p class="muted body card">No plan yet. Choose one on the Today tab.</p>
-      ) : (
-        <>
-          <div class="row-between"><h2 class="h2">{plan.name}</h2><span class="muted small">Active · version {plan.version.versionNo}</span></div>
-          {plan.days.map((d) => (
-            <section key={d.id} class="card list">
-              <div class="list-row"><div class="kicker">Day {d.position + 1}</div><div class="name">{d.name}</div></div>
-              {d.exercises.map((e) => (
-                <div key={e.id} class="list-row stack-1">
-                  <div class="row-between"><span>{e.name}</span><span class="muted small nowrap">{formatTarget(e.sets, e.target)}</span></div>
-                  {e.notes && <div class="muted small">{e.notes}</div>}
-                </div>
-              ))}
-            </section>
-          ))}
-        </>
-      )}
-      <Coming stage="3">Build a plan, edit this one, or bring yours as text, a photo or a spreadsheet.</Coming>
     </main>
   );
 }

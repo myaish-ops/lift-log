@@ -1,0 +1,195 @@
+// A plan being made or edited, before it is saved. Pure functions, no database.
+//
+//   draft = { name, days: [{ name, exercises: [exercise] }] }
+//   exercise = { name, libKey, kind, sets, target, steps, stepLoads, group, notes }
+//
+// Spreadsheet rows, typed text and the AI reader all become a draft; the editor
+// changes a draft; saving a draft makes a new plan version.
+
+import { readPlanRows } from '../domain/planRows.js';
+import { parseSetsReps } from '../domain/parse.js';
+import { stepsFromCell, formatSteps } from '../domain/pyramid.js';
+import { inferKind, formatTarget } from '../domain/workout.js';
+import { matchExercise } from './library.js';
+
+/** Library link and logging kind for a name: the library's when known, a guess otherwise. */
+export function linkExercise(name, target, custom = []) {
+  const lib = matchExercise(name, custom);
+  const guessed = inferKind(name, target);
+  // A time or distance target wins over the library's usual kind (a timed carry, say).
+  const kind = target?.kind === 'time' || target?.kind === 'distance' ? guessed : lib?.kind ?? guessed;
+  return { libKey: lib?.key ?? null, kind };
+}
+
+/** Rows in the template layout → a draft plus anything to ask about. */
+export function draftFromRows(rows, custom = []) {
+  const { days, issues } = readPlanRows(rows);
+  return {
+    draft: {
+      days: days.map((d) => ({
+        name: d.name,
+        exercises: d.exercises.map((e) => ({
+          name: e.name,
+          ...linkExercise(e.name, e.target, custom),
+          sets: e.sets,
+          target: e.target,
+          steps: e.steps,
+          stepLoads: e.stepLoads,
+          group: e.group,
+          notes: e.notes,
+          row: e.row,
+        })),
+      })),
+    },
+    issues,
+  };
+}
+
+const DAY_WORDS = /^(day\s*\d+|week\s*\d+|mon(day)?|tue(s|sday)?|wed(nesday)?|thu(rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?|upper|lower|push|pull|legs?|full body|rest)\b/i;
+const SETS = String.raw`\d{1,2}\s*(?:x|×|\*|sets? of|sets? x|sets?)\s*`;
+const AMOUNT = String.raw`(?:amrap|max|to failure|\d+(?:[.,]\d+)?(?:\s*(?:-|–|to)\s*\d+(?:[.,]\d+)?)?(?:\s*(?:min|mins|minutes|sec|secs|seconds|s|metres|meters|m|km))?(?:\s*(?:each|per)\s+(?:side|leg|arm))?)`;
+const STEPS = String.raw`\d{1,3}(?:\s*(?:→|->|,|\/)\s*\d{1,3}){2,}(?:\s*-\s*\d{1,3})?`;
+const CELL = new RegExp(String.raw`(?:^|\s)(${SETS}${AMOUNT}|${STEPS})(?=\s|$|[,;|(]|·)`, 'i');
+
+/**
+ * Typed or pasted text → rows in the template layout, read on the phone.
+ * One exercise per line: "Bench press 3x8-10 rest 2 min". A line with no
+ * sets × reps that looks like a heading ("Monday – Upper", "Day 2:") starts a day.
+ * Lines it can't place keep their words, so the questions screen can show them.
+ */
+export function rowsFromText(text) {
+  const rows = [['Exercise', 'Sets × reps', 'Notes']];
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.replace(/^[\s•*\-–·]+|\s+$/g, '').replace(/^\d+[.)]\s+/, '');
+    if (!line) continue;
+    const headingish = /:$/.test(line) || /^#+\s/.test(line) || (DAY_WORDS.test(line) && !CELL.test(line));
+    if (headingish) {
+      rows.push([line.replace(/^#+\s*/, '').replace(/:$/, '').trim(), null, null]);
+      continue;
+    }
+    const m = line.match(CELL);
+    if (!m) {
+      // No sets × reps: an exercise we know (asked about later), otherwise a day heading.
+      rows.push(matchExercise(line) ? [line, null, null, 'exercise'] : [line, null, null]);
+      continue;
+    }
+    const at = m.index + m[0].indexOf(m[1]);
+    const name = line.slice(0, at).replace(/[\s:–—-]+$/, '').trim();
+    const rest = line.slice(at + m[1].length).replace(/^[\s,;|·–—-]+/, '').trim();
+    rows.push([name || line, m[1].trim(), rest || null, 'exercise']);
+  }
+  return rows;
+}
+
+/** Text → draft, the same way a spreadsheet is read. Headings with nothing under them are asked about, not dropped. */
+export function draftFromText(text, custom = []) {
+  const rows = rowsFromText(text);
+  const result = draftFromRows(rows, custom);
+  const kept = new Set(result.draft.days.map((d) => d.name));
+  rows.forEach((r, i) => {
+    if (i === 0 || r[1] || r[2] || r[3]) return;
+    const next = rows[i + 1];
+    if (!kept.has(r[0]) && (!next || (!next[1] && !next[3]))) {
+      result.issues.push({ row: i + 1, level: 'question', message: `"${r[0]}" has nothing under it, so it was left out. Add it as an exercise if it is one.` });
+    }
+  });
+  return result;
+}
+
+/**
+ * Reads one sets × reps box in the editor: "3x8-10", "4 x 30 s", "10,8,8,6".
+ * @returns {{ok:true, sets:number, target:object, steps:object[]|null} | {ok:false, error:string}}
+ */
+export function readCell(text) {
+  const s = String(text ?? '').trim();
+  if (!s) return { ok: false, error: 'Add sets and reps, like 3x8-10' };
+  const steps = stepsFromCell(s);
+  if (steps) {
+    return {
+      ok: true,
+      sets: steps.length,
+      steps,
+      target: { kind: 'reps', min: Math.min(...steps.map((r) => r.min)), max: Math.max(...steps.map((r) => r.max)), perSide: false },
+    };
+  }
+  const p = parseSetsReps(s);
+  if (!p?.target || p.target.kind === 'text') return { ok: false, error: 'Write it like 3x8-10, 3x30 s or 10,8,8,6' };
+  if (!p.sets) return { ok: false, error: `How many sets? For example 3x${s}` };
+  return { ok: true, sets: p.sets, target: p.target, steps: null };
+}
+
+/** The text the editor shows in the sets × reps box. */
+export function cellText(ex) {
+  if (ex.steps?.length) return formatSteps(ex.steps).replace(/ → /g, ', ');
+  if (!ex.sets || !ex.target) return '';
+  return formatTarget(ex.sets, ex.target).replace(' × ', 'x').replace(/–/g, '-');
+}
+
+/** Problems that stop a draft being saved, as short sentences. */
+export function draftProblems(draft) {
+  const out = [];
+  if (!draft.name?.trim()) out.push('Give the plan a name.');
+  if (!draft.days?.length) out.push('Add at least one day.');
+  for (const [i, d] of (draft.days ?? []).entries()) {
+    if (!d.name?.trim()) out.push(`Day ${i + 1} needs a name.`);
+    if (!d.exercises.length) out.push(`${d.name || `Day ${i + 1}`} has no exercises.`);
+    for (const e of d.exercises) {
+      if (!e.name?.trim()) out.push(`An exercise on ${d.name || `day ${i + 1}`} has no name.`);
+      else if (!e.sets || !e.target || e.target.kind === 'text') out.push(`${e.name} needs sets and reps.`);
+    }
+  }
+  return out;
+}
+
+/**
+ * Which sheet of a workbook holds the plan: "My plan" (the template's), else the first
+ * sheet with an "Exercise" header, else the first sheet. Example sheets are skipped.
+ * @param {{sheet:string, data:unknown[][]}[]} sheets
+ */
+export function pickPlanSheet(sheets) {
+  if (!sheets?.length) return null;
+  const named = sheets.find((s) => /^my plan$/i.test(String(s.sheet).trim()));
+  if (named) return named;
+  const usable = sheets.filter((s) => !/^example/i.test(String(s.sheet).trim()));
+  const withHeader = usable.find((s) => s.data.some((r) => /^exercises?$/i.test(String(r?.[0] ?? '').trim())));
+  return withHeader ?? usable[0] ?? sheets[0];
+}
+
+/** A CSV file → rows. Handles quoted cells with commas, quotes and line breaks. */
+export function rowsFromCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const s = String(text ?? '').replace(/^\uFEFF/, '');
+  const sep = (s.split('\n')[0].match(/;/g)?.length ?? 0) > (s.split('\n')[0].match(/,/g)?.length ?? 0) ? ';' : ',';
+  for (let i = 0; i < s.length; i += 1) {
+    const ch = s[i];
+    if (quoted) {
+      if (ch === '"' && s[i + 1] === '"') { cell += '"'; i += 1; } else if (ch === '"') quoted = false; else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && s[i + 1] === '\n') i += 1;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map((r) => r.map((c) => (c.trim() === '' ? null : c.trim())));
+}
+
+/** The AI's answer → rows in the template layout, superset letters as "A1." prefixes. */
+export function rowsFromAi(result) {
+  const rows = [['Exercise', 'Sets × reps', 'Notes']];
+  for (const day of result?.days ?? []) {
+    rows.push([String(day.name ?? '').trim() || 'Day', null, null]);
+    const counts = {};
+    for (const ex of day.exercises ?? []) {
+      const g = /^[A-H]$/i.test(ex.superset ?? '') ? ex.superset.toUpperCase() : null;
+      const prefix = g ? `${g}${(counts[g] = (counts[g] ?? 0) + 1)}. ` : '';
+      rows.push([`${prefix}${String(ex.name ?? '').trim()}`, ex.sets_reps || null, ex.notes || null, 'exercise']);
+    }
+  }
+  return rows;
+}
+

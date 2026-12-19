@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta } from '../data/db.js';
 import {
-  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, finishSession, discardSession,
+  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, finishSession, discardSession, swapExercise,
 } from '../data/sessions.js';
+import { formatSteps, stepHint } from '../domain/pyramid.js';
+import { ExercisePicker } from '../ui/ExercisePicker.jsx';
 import { formatTarget, restFromNotes, beatsLastTime } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets, fmtKg } from '../domain/sets.js';
-import { parseNumber } from '../domain/parse.js';
+import { checkField, missingMessage } from '../domain/validate.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 
@@ -60,9 +62,16 @@ export function Logger({ id }) {
 
       {!editingPast && <RestTimer />}
 
-      {session.exercises.map((ex) => (
-        <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} />
-      ))}
+      {groupSupersets(session.exercises).map((block) => (block.group ? (
+        <section key={block.key} class="superset" aria-label={`Superset ${block.group}`}>
+          <div class="kicker row-gap superset-label"><Icon name="link" size={13} strokeWidth={2.2} />Superset {block.group} · rest after the last one</div>
+          {block.items.map((ex, i) => (
+            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} />
+          ))}
+        </section>
+      ) : (
+        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} />
+      )))}
 
       {!editingPast && (
         <section class="stack-3">
@@ -81,6 +90,19 @@ export function Logger({ id }) {
       )}
     </main>
   );
+}
+
+/** Runs of exercises sharing a superset letter, kept in order; everything else stands alone. */
+export function groupSupersets(exercises) {
+  const out = [];
+  for (const ex of exercises) {
+    const prev = out.at(-1);
+    if (ex.group && prev?.group === ex.group) prev.items.push(ex);
+    else out.push({ key: ex.id, group: ex.group ?? null, items: [ex] });
+  }
+  // A lone letter isn't a superset.
+  for (const b of out) if (b.group && b.items.length < 2) b.group = null;
+  return out;
 }
 
 function Elapsed({ since }) {
@@ -158,16 +180,19 @@ function RestTimer() {
 
 // ---------- one exercise ----------
 
-function ExerciseCard({ ex, last }) {
+function ExerciseCard({ ex, last, noRest = false }) {
   const [showNotes, setShowNotes] = useState(false);
+  const [swapping, setSwapping] = useState(false);
   const lastWorking = last ? countedSets(last) : [];
-  const hint = last ? whatToBeat(last, ex.target, { kind: ex.kind }) : null;
+  const steps = ex.steps?.length ? ex.steps : null;
+  const hint = last && !steps ? whatToBeat(last, ex.target, { kind: ex.kind }) : null;
   let n = 0;
   const rows = ex.sets.map((s) => {
     if (s.kind === 'working') n += 1;
     return { set: s, label: s.kind === 'warmup' ? 'W' : s.kind === 'drop' ? 'D' : String(n), workingIndex: s.kind === 'working' ? n - 1 : null };
   });
-  const rest = restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
+  const rest = noRest ? 0 : restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
+  const anyDone = ex.sets.some((s) => s.completed);
 
   const repeatLast = async () => {
     const working = ex.sets.filter((s) => s.kind === 'working');
@@ -183,16 +208,34 @@ function ExerciseCard({ ex, last }) {
       <div class="row-between">
         <div class="stack-1">
           <h2 class="h2">{ex.name}</h2>
-          <div class="muted small">{formatTarget(ex.targetSets, ex.target)}{lastWorking.length > 0 ? ` · last ${lastText(ex.kind, lastWorking)}` : ''}</div>
+          <div class="muted small">
+            {steps ? `Pyramid ${formatSteps(steps)}` : formatTarget(ex.targetSets, ex.target)}
+            {lastWorking.length > 0 ? ` · last ${lastText(ex.kind, lastWorking)}` : ''}
+          </div>
+          {ex.swappedFrom && <div class="muted small">Swapped from {ex.swappedFrom}</div>}
         </div>
-        {ex.notes && (
-          <button class="icon-btn" aria-expanded={showNotes} aria-label={showNotes ? 'Hide notes' : 'Show notes'} onClick={() => setShowNotes(!showNotes)}>
-            <Icon name="list" size={18} />
+        <div class="row-gap-8">
+          <button class="icon-btn" aria-label={`Swap ${ex.name} for another exercise`} onClick={() => setSwapping(true)}>
+            <Icon name="swap" size={18} />
           </button>
-        )}
+          {ex.notes && (
+            <button class="icon-btn" aria-expanded={showNotes} aria-label={showNotes ? 'Hide notes' : 'Show notes'} onClick={() => setShowNotes(!showNotes)}>
+              <Icon name="note" size={18} />
+            </button>
+          )}
+        </div>
       </div>
       {showNotes && <p class="notes">{ex.notes}</p>}
       {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
+      {steps && last && <div class="chip chip-good"><Icon name="target" size={14} />Each set: one more rep, or more weight once you hit the top</div>}
+      {swapping && (
+        <ExercisePicker
+          title={`Swap ${ex.name}`}
+          note={anyDone ? 'Sets you have ticked move with it.' : 'Only this workout changes. Your plan stays the same.'}
+          onClose={() => setSwapping(false)}
+          onPick={async (picked) => { await swapExercise(ex.id, picked); setSwapping(false); }}
+        />
+      )}
 
       <div class={`set-grid head kind-${ex.kind}`} aria-hidden="true">
         <div>Set</div>
@@ -207,7 +250,9 @@ function ExerciseCard({ ex, last }) {
           kind={ex.kind}
           label={label}
           last={workingIndex !== null ? lastWorking[workingIndex] : null}
-          rest={set.kind === 'warmup' ? 60 : rest}
+          step={steps && workingIndex !== null ? steps[workingIndex] ?? null : null}
+          suggestedKg={steps && workingIndex !== null ? ex.stepLoads?.[workingIndex] ?? null : null}
+          rest={set.kind === 'warmup' ? (noRest ? 0 : 60) : rest}
           canRemove={!set.completed}
         />
       ))}
@@ -245,52 +290,72 @@ function fieldsFor(kind) {
 }
 
 const toText = (field, v) => (v === null || v === undefined ? '' : field === 'durationS' ? String(Math.round((v / 60) * 100) / 100) : String(v));
-const fromText = (field, t) => {
-  const n = parseNumber(t);
-  if (n === null || n < 0) return null;
-  if (field === 'durationS') return Math.round(n * 60);
-  if (field === 'reps') return Number.isInteger(n) ? n : Math.round(n);
-  return n;
-};
 
-function SetRow({ set, kind, label, last, rest, canRemove }) {
+function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove }) {
   const [a, b] = fieldsFor(kind);
   const [ta, setTa] = useState(toText(a, set[a]));
   const [tb, setTb] = useState(toText(b, set[b]));
-  const [error, setError] = useState('');
+  // One light message per field (error or warning) and one for the tick.
+  const [msg, setMsg] = useState({ [a]: null, [b]: null, tick: null });
 
   // Each field follows its own saved value, so saving one never wipes what's being typed in the other.
   useEffect(() => { setTa(toText(a, set[a])); }, [set[a]]);
   useEffect(() => { setTb(toText(b, set[b])); }, [set[b]]);
 
-  const save = (field, text) => updateSet(set.id, { [field]: fromText(field, text) });
+  const note = (key, m) => setMsg((prev) => (prev[key] === m ? prev : { ...prev, [key]: m }));
+
+  const typing = (field, text, setText) => {
+    setText(text);
+    // Clear a message as soon as the box is fixed; never nag mid-typing.
+    if (msg[field]?.level === 'error' && checkField(field, text).ok) note(field, null);
+    if (msg.tick) note('tick', null);
+  };
+
+  const save = async (field, text) => {
+    const r = checkField(field, text);
+    if (!r.ok) { note(field, { level: 'error', text: r.error }); return; }
+    note(field, r.warning ? { level: 'warn', text: r.warning } : null);
+    if (r.value !== set[field]) await updateSet(set.id, { [field]: r.value });
+  };
 
   const tick = async () => {
     unlockAudio();
     if (set.completed) { await uncompleteSet(set.id); return; }
-    let va = fromText(a, ta);
-    let vb = fromText(b, tb);
-    if (vb === null && ta === '' && tb === '' && last) {
+    const ra = checkField(a, ta);
+    const rb = checkField(b, tb);
+    if (!ra.ok || !rb.ok) {
+      if (!ra.ok) note(a, { level: 'error', text: ra.error });
+      if (!rb.ok) note(b, { level: 'error', text: rb.error });
+      return;
+    }
+    let va = ra.value;
+    let vb = rb.value;
+    if (vb === null && ta.trim() === '' && tb.trim() === '' && last) {
       // One tap on an empty row repeats last time's numbers for this set.
       va = last[a] ?? null;
       vb = last[b] ?? null;
     }
-    if (vb === null || vb <= 0) {
-      setError(b === 'reps' ? 'Enter reps first' : b === 'durationS' ? 'Enter minutes first' : 'Enter metres first');
-      return;
-    }
-    setError('');
+    if (vb === null || vb <= 0) { note('tick', missingMessage(b)); return; }
+    setMsg({ [a]: null, [b]: null, tick: null });
     await completeSet(set.id, { [a]: va ?? (kind === 'bodyweight' ? 0 : null), [b]: vb }, rest);
   };
 
+  const shown = [msg[a], msg[b], msg.tick ? { level: 'error', text: msg.tick } : null].find(Boolean);
   const beat = set.completed && set.kind === 'working' && beatsLastTime(kind, set, last);
-  const ph = (field) => (last ? toText(field, last[field]) : '');
+  const ph = (field) => {
+    if (last) return toText(field, last[field]);
+    if (step && field === 'reps') return String(step.min);
+    if (suggestedKg !== null && suggestedKg !== undefined && field === 'loadKg') return toText(field, suggestedKg);
+    return '';
+  };
+  const aim = step && set.kind === 'working' && !set.completed ? stepHint(step, last, { kind }) : null;
   const names = { loadKg: 'weight in kilograms', reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
 
   return (
     <div class={`set-grid${set.completed ? ' done' : ''}${set.kind !== 'working' ? ' extra' : ''}`}>
       <div class="set-label">
-        {label}
+        <span>{label}</span>
+        {step && <span class="step">{step.min === step.max ? step.min : `${step.min}–${step.max}`}</span>}
         {canRemove && set.kind !== 'working' && (
           <button class="mini-x" aria-label={`Remove ${set.kind === 'warmup' ? 'warm-up' : 'drop'} set`} onClick={() => removeSet(set.id)}>
             <Icon name="close" size={12} strokeWidth={2.5} />
@@ -305,7 +370,8 @@ function SetRow({ set, kind, label, last, rest, canRemove }) {
           placeholder={ph(a)}
           value={ta}
           disabled={set.completed}
-          onInput={(e) => setTa(e.currentTarget.value)}
+          aria-invalid={msg[a]?.level === 'error'}
+          onInput={(e) => typing(a, e.currentTarget.value, setTa)}
           onBlur={() => save(a, ta)}
         />
         {beat && <span class="beat">+</span>}
@@ -318,7 +384,8 @@ function SetRow({ set, kind, label, last, rest, canRemove }) {
           placeholder={ph(b)}
           value={tb}
           disabled={set.completed}
-          onInput={(e) => setTb(e.currentTarget.value)}
+          aria-invalid={msg[b]?.level === 'error'}
+          onInput={(e) => typing(b, e.currentTarget.value, setTb)}
           onBlur={() => save(b, tb)}
         />
       </div>
@@ -330,7 +397,9 @@ function SetRow({ set, kind, label, last, rest, canRemove }) {
       >
         <Icon name="check" size={20} strokeWidth={2.5} />
       </button>
-      {error && <div class="set-error" role="status">{error}</div>}
+      {shown
+        ? <div class={`set-msg ${shown.level}`} role="status">{shown.text}</div>
+        : aim && <div class="set-msg aim">Aim {fmtKg(aim.loadKg)} kg × {aim.reps}{aim.up ? ' (heavier)' : ''}</div>}
     </div>
   );
 }

@@ -6,15 +6,16 @@ import { nextDayPosition, formatTarget } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
 import { weekStartOf, addDays, localDateOf } from '../domain/dates.js';
-import { timeZone } from '../data/db.js';
+import { timeZone, getMeta } from '../data/db.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go } from '../router.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']; // Monday first; rotated to the chosen week start
 
 export function Today() {
   const plan = useLive(loadActivePlan);
+  const weekStartDay = useLive(async () => (await getMeta('weekStart')) ?? 1);
   const resume = useLive(inProgressSession);
   const done = useLive(completedSessions);
   const [picked, setPicked] = useState(null);
@@ -23,7 +24,7 @@ export function Today() {
 
   const today = localDateOf(new Date(), timeZone());
 
-  if (plan === undefined || done === undefined) return <main class="screen" aria-busy="true" />;
+  if (plan === undefined || done === undefined || weekStartDay === undefined) return <main class="screen" aria-busy="true" />;
 
   if (!plan) {
     return (
@@ -32,7 +33,11 @@ export function Today() {
         <section class="card">
           <div class="kicker">Get started</div>
           <div class="card-title">Choose a plan</div>
-          <p class="muted body">Start from a plan below. Building your own and importing from text, a photo or a spreadsheet arrive in Stage 3.</p>
+          <p class="muted body">Build your own, bring one as text, a spreadsheet or a photo, or start from the plan below.</p>
+          <div class="row-gap-8">
+            <a class="btn-secondary grow" href="#/edit/new"><Icon name="plus" size={16} strokeWidth={2.2} />Build</a>
+            <a class="btn-secondary grow" href="#/import"><Icon name="upload" size={16} />Bring yours</a>
+          </div>
           {EXAMPLE_PLANS.map((p) => (
             <button
               key={p.id}
@@ -58,7 +63,7 @@ export function Today() {
     try { go('log', await startSession(plan, day)); } finally { setBusy(false); }
   };
 
-  const weekStart = weekStartOf(today, 1);
+  const weekStart = weekStartOf(today, weekStartDay);
   const weekDates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const trainedDates = new Set(done.filter((s) => s.localDate >= weekStart).map((s) => s.localDate));
   const weekCount = done.filter((s) => s.localDate >= weekStart).length;
@@ -118,7 +123,7 @@ export function Today() {
           {weekDates.map((d, i) => (
             <div key={d} class="week-day">
               <div class={`week-dot${trainedDates.has(d) ? ' on' : ''}${d === today ? ' today' : ''}`} />
-              <div class={`small ${d === today ? '' : 'muted'}`}>{DAY_LETTERS[i]}</div>
+              <div class={`small ${d === today ? '' : 'muted'}`}>{DAY_LETTERS[((weekStartDay + 6) % 7 + i) % 7]}</div>
             </div>
           ))}
         </div>

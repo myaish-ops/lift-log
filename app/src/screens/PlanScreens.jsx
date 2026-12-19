@@ -1,0 +1,507 @@
+// Plans: list and switch, look at one, build or edit, and bring one in.
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { useLive } from '../lib/useLive.js';
+import { getMeta, setMeta } from '../data/db.js';
+import {
+  listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf, EXAMPLE_PLANS, createPlanFromRows,
+  listCustomExercises,
+} from '../data/plans.js';
+import {
+  readCell, cellText, draftProblems, draftFromText, draftFromRows, pickPlanSheet, rowsFromCsv, linkExercise,
+} from '../data/planDraft.js';
+import { formatTarget } from '../domain/workout.js';
+import { formatSteps } from '../domain/pyramid.js';
+import { Icon } from '../ui/Icon.jsx';
+import { ExercisePicker } from '../ui/ExercisePicker.jsx';
+import { AiImport } from './AiImport.jsx';
+import { go, href } from '../router.js';
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function Header({ kicker, title, back }) {
+  return (
+    <header class="row-gap-12">
+      {back && <a class="icon-btn" href={back} aria-label="Back"><Icon name="back" size={20} /></a>}
+      <div class="stack-1">
+        <div class="kicker">{kicker}</div>
+        <h1 class="title">{title}</h1>
+      </div>
+    </header>
+  );
+}
+
+// ---------- the Plans tab ----------
+
+export function Plans() {
+  const plans = useLive(listPlans);
+  const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
+  const [busy, setBusy] = useState(false);
+  if (plans === undefined || weekStart === undefined) return <main class="screen" aria-busy="true" />;
+
+  return (
+    <main class="screen">
+      <Header kicker="Your programme" title="Plans" />
+
+      <section class="stack-3">
+        <div class="row-gap-8">
+          <a class="btn-primary grow" href={href('edit', 'new')}><Icon name="plus" size={18} strokeWidth={2.2} />Build a plan</a>
+          <a class="btn-secondary grow" href={href('import')}><Icon name="upload" size={18} />Bring yours</a>
+        </div>
+      </section>
+
+      {plans.length === 0 ? (
+        <section class="card stack-3">
+          <p class="muted body">No plans yet. Build one, bring yours, or start from this one:</p>
+          {EXAMPLE_PLANS.map((p) => (
+            <button key={p.id} class="choice" disabled={busy} onClick={async () => { setBusy(true); try { await createPlanFromRows(p.name, p.rows); } finally { setBusy(false); } }}>
+              <span class="choice-name">{p.name}</span>
+              <span class="muted small">{p.blurb}</span>
+            </button>
+          ))}
+        </section>
+      ) : (
+        <section class="stack-3" aria-label="Your plans">
+          {plans.map((p) => (
+            <a key={p.id} class={`card link-card${p.active ? ' card-accent' : ''}`} href={href('plan', p.id)}>
+              <div class="row-between">
+                <div class="stack-1">
+                  <div class="card-title">{p.name}</div>
+                  <div class="muted small">{p.dayCount} days · version {p.versionNo} · changed {shortDate.format(new Date(p.updatedAt))}</div>
+                </div>
+                {p.active ? <span class="tag">Active</span> : <Icon name="arrowRight" size={18} />}
+              </div>
+            </a>
+          ))}
+        </section>
+      )}
+
+      <section class="card stack-3">
+        <h2 class="h2">Settings</h2>
+        <label class="field">
+          <span class="field-label">Week starts on</span>
+          <select class="text-input" value={weekStart} onChange={(e) => setMeta('weekStart', Number(e.currentTarget.value))}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={(i + 1) % 7}>{d}</option>)}
+          </select>
+          <span class="field-hint">Used for "This week" and weekly totals.</span>
+        </label>
+      </section>
+    </main>
+  );
+}
+
+// ---------- one plan ----------
+
+export function PlanView({ id }) {
+  const plan = useLive(() => loadPlan(id), [id]);
+  const versions = useLive(() => versionsOf(id), [id]);
+  const activeId = useLive(() => getMeta('activePlanId'));
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  if (plan === undefined || versions === undefined || activeId === undefined) return <main class="screen" aria-busy="true" />;
+  if (!plan) {
+    return (
+      <main class="screen">
+        <Header kicker="Plan" title="Not found" back={href('plans')} />
+        <p class="muted body">This plan no longer exists.</p>
+      </main>
+    );
+  }
+  const active = activeId === plan.id;
+
+  return (
+    <main class="screen">
+      <Header kicker={active ? 'Active plan' : 'Plan'} title={plan.name} back={href('plans')} />
+      <div class="row-gap-8">
+        {!active && <button class="btn-primary grow" onClick={() => setActivePlan(plan.id)}>Use this plan</button>}
+        <a class="btn-secondary grow" href={href('edit', plan.id)}><Icon name="edit" size={16} />Edit</a>
+      </div>
+
+      {plan.days.map((d) => (
+        <section key={d.id} class="card list">
+          <div class="list-row"><div class="kicker">Day {d.position + 1}</div><div class="name">{d.name}</div></div>
+          {d.exercises.map((e) => (
+            <div key={e.id} class="list-row stack-1">
+              <div class="row-between">
+                <span>{e.group ? <span class="tag tag-left">{e.group}</span> : null}{e.name}</span>
+                <span class="muted small nowrap">{e.steps?.length ? formatSteps(e.steps) : formatTarget(e.sets, e.target)}</span>
+              </div>
+              {e.notes && <div class="muted small">{e.notes}</div>}
+            </div>
+          ))}
+        </section>
+      ))}
+
+      <section class="card stack-2">
+        <h2 class="h2">Versions</h2>
+        <p class="muted small">Each save keeps the old version, so past workouts always show what you planned then.</p>
+        {versions.map((v) => (
+          <div key={v.id} class="row-between small">
+            <span>Version {v.versionNo}{v.id === plan.version.id ? ' · current' : ''}</span>
+            <span class="muted">{sourceLabel(v.source)} · {shortDate.format(new Date(v.createdAt))}</span>
+          </div>
+        ))}
+      </section>
+
+      {!confirmDelete ? (
+        <button class="btn-ghost" onClick={() => setConfirmDelete(true)}><Icon name="trash" size={16} />Delete this plan</button>
+      ) : (
+        <div class="card stack-3" role="alert">
+          <div class="body">Delete "{plan.name}" and all its versions? Workouts you've logged stay in History. This can't be undone.</div>
+          <div class="row-gap-8">
+            <button class="btn-secondary grow" onClick={() => setConfirmDelete(false)}>Keep it</button>
+            <button class="btn-danger grow" onClick={async () => { await deletePlan(plan.id); go('plans'); }}>Delete</button>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
+
+function sourceLabel(s) {
+  return { example: 'Example', editor: 'Edited here', text: 'From text', spreadsheet: 'From a spreadsheet', ai: 'Read by AI' }[s] ?? 'Saved';
+}
+
+// ---------- build or edit ----------
+
+const emptyExercise = () => ({ name: '', libKey: null, kind: 'weighted', sets: 3, target: { kind: 'reps', min: 8, max: 10, perSide: false }, steps: null, stepLoads: null, group: null, notes: '' });
+
+/** Where an unsaved draft is kept, so a reload or a call doesn't lose it. */
+const draftKey = (id) => `draft:${id}`;
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+/** Gives days and exercises a stable id for the screen, so reordering keeps what's typed with the right row. */
+function withUids(state) {
+  for (const d of state.draft.days) {
+    d.uid ??= uid();
+    for (const e of d.exercises) e.uid ??= uid();
+  }
+  return state;
+}
+
+export function PlanEditor({ id }) {
+  const isNew = id === 'new';
+  const [state, setState] = useState(null); // { draft, issues, source }
+  const [problems, setProblems] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [picker, setPicker] = useState(null); // { day, index|null }
+  const top = useRef(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const saved = await getMeta(draftKey(id));
+      if (saved) { if (alive) setState(withUids(saved)); return; }
+      if (isNew) { if (alive) setState(withUids({ draft: { name: '', days: [{ name: 'Day 1', exercises: [] }] }, issues: [], source: 'editor' })); return; }
+      const plan = await loadPlan(id);
+      if (alive) setState(plan ? withUids({ draft: planToDraft(plan), issues: [], source: 'editor' }) : { missing: true });
+    })();
+    return () => { alive = false; };
+  }, [id]);
+
+  // Keep the work-in-progress on the device as it changes.
+  useEffect(() => {
+    if (!state || state.missing) return undefined;
+    const t = setTimeout(() => setMeta(draftKey(id), state), 400);
+    return () => clearTimeout(t);
+  }, [state]);
+
+  if (!state) return <main class="screen" aria-busy="true" />;
+  if (state.missing) {
+    return (
+      <main class="screen">
+        <Header kicker="Edit plan" title="Not found" back={href('plans')} />
+        <p class="muted body">This plan no longer exists.</p>
+      </main>
+    );
+  }
+
+  const { draft, issues } = state;
+  const update = (fn) => setState((s) => {
+    const next = structuredClone(s.draft);
+    fn(next);
+    return { ...s, draft: next };
+  });
+  const back = isNew ? href('plans') : href('plan', id);
+
+  const cancel = async () => { await setMeta(draftKey(id), null); window.location.hash = back; };
+  const save = async () => {
+    const p = draftProblems(draft);
+    const cellErrors = draft.days.flatMap((d) => d.exercises).filter((e) => e.cellError).map((e) => `${e.name || 'An exercise'}: ${e.cellError}`);
+    const all = [...p, ...cellErrors];
+    setProblems(all);
+    if (all.length) { top.current?.scrollIntoView({ behavior: 'smooth' }); return; }
+    setSaving(true);
+    try {
+      // savePlan keeps only the plan's own fields, so screen-only ones (uid, typed text) drop away.
+      const { planId } = await savePlan(draft, { planId: isNew ? null : id, source: isNew ? state.source : 'editor' });
+      await setMeta(draftKey(id), null);
+      go('plan', planId);
+    } catch (e) {
+      setProblems([e.message]);
+      top.current?.scrollIntoView({ behavior: 'smooth' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const pick = (ex) => {
+    const { day, index } = picker;
+    update((d) => {
+      const list = d.days[day].exercises;
+      if (index === null) {
+        const fresh = emptyExercise();
+        fresh.uid = uid();
+        fresh.name = ex.name;
+        fresh.libKey = ex.custom ? null : ex.key;
+        fresh.kind = ex.kind;
+        if (ex.kind === 'time') fresh.target = { kind: 'time', min: 600, max: 600 };
+        if (ex.kind === 'distance') fresh.target = { kind: 'distance', min: 40, max: 40 };
+        if (ex.kind === 'time' || ex.kind === 'distance') fresh.sets = 1;
+        list.push(fresh);
+      } else {
+        Object.assign(list[index], { name: ex.name, libKey: ex.custom ? null : ex.key, kind: ex.kind });
+      }
+    });
+    setPicker(null);
+  };
+
+  return (
+    <main class="screen editor">
+      <div ref={top} />
+      <Header kicker={isNew ? 'New plan' : 'Edit plan'} title={draft.name || 'Untitled plan'} back={back} />
+
+      {issues.length > 0 && (
+        <section class="card stack-2" aria-label="Check these">
+          <div class="row-between">
+            <h2 class="h2">Check these</h2>
+            <button class="btn-small" onClick={() => setState((s) => ({ ...s, issues: [] }))}>Done</button>
+          </div>
+          <p class="muted small">We read your plan below. These bits weren't clear. Fix them in the plan, then tap Done.</p>
+          <ul class="issues">{issues.map((i) => <li key={`${i.row}-${i.message}`}>{i.message}</li>)}</ul>
+        </section>
+      )}
+
+      {problems.length > 0 && (
+        <section class="card stack-2 card-warn" role="alert">
+          <h2 class="h2">Before saving</h2>
+          <ul class="issues">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+        </section>
+      )}
+
+      <label class="field">
+        <span class="field-label">Plan name</span>
+        <input class="text-input" value={draft.name} maxLength={60} placeholder="e.g. Push pull legs" aria-invalid={problems.includes('Give the plan a name.') && !draft.name.trim()} onInput={(e) => { const v = e.currentTarget.value; update((d) => { d.name = v; }); }} />
+      </label>
+
+      {draft.days.map((day, di) => (
+        <section key={day.uid} class="card stack-3" aria-label={`Day ${di + 1}`}>
+          <div class="row-gap-8">
+            <label class="field grow">
+              <span class="field-label">Day {di + 1}</span>
+              <input class="text-input" value={day.name} maxLength={80} onInput={(e) => { const v = e.currentTarget.value; update((d) => { d.days[di].name = v; }); }} />
+            </label>
+            <div class="row-gap-4 end">
+              <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} up`} disabled={di === 0} onClick={() => update((d) => { d.days.splice(di - 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="up" size={16} /></button>
+              <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} down`} disabled={di === draft.days.length - 1} onClick={() => update((d) => { d.days.splice(di + 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="down" size={16} /></button>
+              <button class="icon-btn small" aria-label={`Remove ${day.name || `day ${di + 1}`}`} onClick={() => update((d) => { d.days.splice(di, 1); })}><Icon name="trash" size={16} /></button>
+            </div>
+          </div>
+
+          {day.exercises.map((ex, ei) => (
+            <ExerciseRow
+              key={ex.uid}
+              ex={ex}
+              first={ei === 0}
+              last={ei === day.exercises.length - 1}
+              onChange={(fn) => update((d) => fn(d.days[di].exercises[ei]))}
+              onMove={(dir) => update((d) => { const l = d.days[di].exercises; l.splice(ei + dir, 0, l.splice(ei, 1)[0]); })}
+              onRemove={() => update((d) => { d.days[di].exercises.splice(ei, 1); })}
+              onRename={() => setPicker({ day: di, index: ei })}
+            />
+          ))}
+          <button class="btn-secondary" onClick={() => setPicker({ day: di, index: null })}><Icon name="plus" size={16} strokeWidth={2.2} />Add exercise</button>
+        </section>
+      ))}
+
+      <button class="btn-ghost" onClick={() => update((d) => { d.days.push({ uid: uid(), name: `Day ${d.days.length + 1}`, exercises: [] }); })}><Icon name="plus" size={16} />Add a day</button>
+
+      <div class="save-bar">
+        <button class="btn-secondary grow" onClick={cancel}>Cancel</button>
+        <button class="btn-primary grow" disabled={saving} onClick={save}>{isNew ? 'Save plan' : 'Save as new version'}</button>
+      </div>
+
+      {picker && (
+        <ExercisePicker
+          title={picker.index === null ? 'Add an exercise' : 'Change exercise'}
+          onClose={() => setPicker(null)}
+          onPick={pick}
+        />
+      )}
+    </main>
+  );
+}
+
+const GROUPS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
+
+function ExerciseRow({ ex, first, last, onChange, onMove, onRemove, onRename }) {
+  const [text, setText] = useState(ex.cellText ?? cellText(ex));
+  const [showNotes, setShowNotes] = useState(!!ex.notes);
+  const missing = !ex.sets || !ex.target || ex.target.kind === 'text';
+
+  const commit = (value) => {
+    const r = readCell(value);
+    onChange((e) => {
+      e.cellText = value;
+      if (!r.ok) { e.cellError = r.error; return; }
+      e.cellError = null;
+      e.sets = r.sets;
+      e.target = r.target;
+      e.steps = r.steps;
+      if (!r.steps) e.stepLoads = null;
+      // A time or distance target changes how it's logged.
+      e.kind = linkExercise(e.name, r.target).kind;
+    });
+  };
+
+  return (
+    <div class="ed-ex">
+      <div class="row-between">
+        <button class="ed-name" onClick={onRename} aria-label={`Change exercise ${ex.name || 'with no name'}`}>
+          <span>{ex.group ? <span class="tag tag-left">{ex.group}</span> : null}{ex.name || 'Choose exercise'}</span>
+          {!ex.libKey && ex.name && <span class="muted small">Not in the library</span>}
+        </button>
+        <div class="row-gap-4">
+          <button class="icon-btn small" aria-label={`Move ${ex.name} up`} disabled={first} onClick={() => onMove(-1)}><Icon name="up" size={16} /></button>
+          <button class="icon-btn small" aria-label={`Move ${ex.name} down`} disabled={last} onClick={() => onMove(1)}><Icon name="down" size={16} /></button>
+          <button class="icon-btn small" aria-label={`Remove ${ex.name}`} onClick={onRemove}><Icon name="trash" size={16} /></button>
+        </div>
+      </div>
+      <div class="ed-fields">
+        <label class="field grow">
+          <span class="field-label">Sets × reps</span>
+          <input
+            class="text-input"
+            value={text}
+            placeholder="3x8-10"
+            aria-label={`Sets and reps for ${ex.name}`}
+            aria-invalid={!!ex.cellError}
+            onInput={(e) => { setText(e.currentTarget.value); if (ex.cellError && readCell(e.currentTarget.value).ok) commit(e.currentTarget.value); }}
+            onBlur={() => commit(text)}
+          />
+        </label>
+        <label class="field ed-group">
+          <span class="field-label">Superset</span>
+          <select class="text-input" value={ex.group ?? ''} aria-label={`Superset group for ${ex.name}`} onChange={(e) => { const v = e.currentTarget.value || null; onChange((x) => { x.group = v; }); }}>
+            {GROUPS.map((g) => <option key={g} value={g}>{g || 'None'}</option>)}
+          </select>
+        </label>
+      </div>
+      {ex.cellError
+        ? <div class="field-msg">{ex.cellError}</div>
+        : missing
+          ? <div class="field-msg">Add sets and reps, like 3x8-10</div>
+          : <div class="field-hint">{ex.steps?.length ? `Pyramid ${formatSteps(ex.steps)}` : formatTarget(ex.sets, ex.target)}</div>}
+      {showNotes ? (
+        <label class="field">
+          <span class="field-label">Notes</span>
+          <input class="text-input" value={ex.notes} maxLength={280} placeholder="e.g. Rest 2 min · slow on the way down" onInput={(e) => { const v = e.currentTarget.value; onChange((x) => { x.notes = v; }); }} />
+        </label>
+      ) : (
+        <button class="link-btn" onClick={() => setShowNotes(true)}>+ Add a note (rest time, cues)</button>
+      )}
+    </div>
+  );
+}
+
+// ---------- bring a plan in ----------
+
+export function ImportPlan() {
+  const [mode, setMode] = useState('text');
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const openInEditor = async (draft, issues, source, name = '') => {
+    if (!draft.days.length) { setError(issues.map((i) => i.message).join(' ') || 'No exercises found.'); return; }
+    await setMeta(draftKey('new'), { draft: { ...draft, name: draft.name || name }, issues, source });
+    go('edit', 'new');
+  };
+
+  const readText = async () => {
+    setError('');
+    if (!text.trim()) { setError('Type or paste your plan first'); return; }
+    const custom = await listCustomExercises();
+    const { draft, issues } = draftFromText(text, custom);
+    await openInEditor(draft, issues, 'text');
+  };
+
+  const readFile = async (file) => {
+    setError('');
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setError('That file is over 5 MB. A plan sheet is usually much smaller.'); return; }
+    setBusy(true);
+    try {
+      const custom = await listCustomExercises();
+      let rows;
+      if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
+        rows = rowsFromCsv(await file.text());
+      } else if (/\.xlsx$/i.test(file.name)) {
+        const { default: readAll } = await import('read-excel-file/browser');
+        const sheet = pickPlanSheet(await readAll(file));
+        rows = sheet?.data ?? [];
+      } else {
+        setError('Choose an .xlsx or .csv file. For a photo, use "Photo or messy notes".');
+        return;
+      }
+      const { draft, issues } = draftFromRows(rows, custom);
+      await openInEditor(draft, issues, 'spreadsheet', file.name.replace(/\.(xlsx|csv)$/i, '').replace(/^Lift[_ ]Log[_ ]plan[_ -]*/i, '').replace(/_/g, ' '));
+    } catch (e) {
+      console.error('[liftlog] import failed', e);
+      setError("We couldn't read that file. Is it an Excel (.xlsx) or CSV file?");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main class="screen">
+      <Header kicker="Bring your plan" title="Import" back={href('plans')} />
+      <div class="segmented" role="tablist" aria-label="How to bring your plan">
+        {[['text', 'text', 'Type or paste'], ['file', 'upload', 'Spreadsheet'], ['ai', 'sparkle', 'Photo or messy notes']].map(([k, icon, label]) => (
+          <button key={k} role="tab" aria-selected={mode === k} class={mode === k ? 'on' : ''} onClick={() => { setMode(k); setError(''); }}>
+            <Icon name={icon} size={16} />{label}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'text' && (
+        <section class="card stack-3">
+          <p class="muted body">One exercise per line, with its sets and reps. Put each day's name on its own line.</p>
+          <pre class="example">{'Monday – Upper\nIncline DB press 3x8-10 rest 2 min\nPull-ups 3 x AMRAP\nSquat 10,8,8,6\n\nDay 2:\nLeg press 4 sets of 10'}</pre>
+          <label class="field">
+            <span class="field-label">Your plan</span>
+            <textarea class="text-input" value={text} aria-invalid={!!error} onInput={(e) => { setText(e.currentTarget.value); if (error) setError(''); }} />
+            {error && <span class="field-msg">{error}</span>}
+          </label>
+          <button class="btn-primary" onClick={readText}>Read it</button>
+          <p class="muted small">Read on your phone, nothing is sent anywhere. Anything unclear is listed for you to check.</p>
+        </section>
+      )}
+
+      {mode === 'file' && (
+        <section class="card stack-3">
+          <p class="muted body">Use the Lift Log template, or any sheet with Exercise, Sets × reps and Notes columns.</p>
+          <a class="btn-secondary" href="/templates/lift-log-plan-template.xlsx" download><Icon name="down" size={16} />Download the template</a>
+          <label class={`btn-primary file-btn${busy ? ' disabled' : ''}`}>
+            <Icon name="upload" size={18} />{busy ? 'Reading…' : 'Choose a file'}
+            <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={busy} onChange={(e) => readFile(e.currentTarget.files?.[0])} />
+          </label>
+          {error && <span class="field-msg">{error}</span>}
+          <p class="muted small">Read on your phone, nothing is uploaded.</p>
+        </section>
+      )}
+
+      {mode === 'ai' && <AiImport onDraft={(draft, issues) => openInEditor(draft, issues, 'ai')} />}
+    </main>
+  );
+}

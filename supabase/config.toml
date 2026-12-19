@@ -1,0 +1,4 @@
+# Only the settings this repo relies on. The read-plan function checks the sign-in itself,
+# because the platform's JWT check doesn't understand the new publishable keys.
+[functions.read-plan]
+verify_jwt = false

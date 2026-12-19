@@ -15,8 +15,10 @@
     "test": "npm run test:unit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "dexie": "^4.4.7",
-    "preact": "^10.29.8"
+    "preact": "^10.29.8",
+    "read-excel-file": "^9.3.29"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

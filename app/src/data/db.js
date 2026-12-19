@@ -1,6 +1,8 @@
 // The on-device database (IndexedDB via Dexie). Everything is saved here first,
 // so logging works with no signal. Cloud sync arrives in Stage 4.
 import Dexie from 'dexie';
+import { matchExercise } from './library.js';
+import { setPlan } from '../domain/pyramid.js';
 
 export const db = new Dexie('liftlog');
 
@@ -13,6 +15,24 @@ db.version(1).stores({
   sessionExercises: 'id, sessionId, exerciseKey',
   sets: 'id, sessionExerciseId, sessionId',
   meta: 'key',
+});
+
+// Stage 3: your own exercises, and library links, pyramids and supersets on plan and session exercises.
+db.version(2).stores({
+  exercises: 'key',
+}).upgrade(async (tx) => {
+  // No awaits on anything but Dexie in here: IndexedDB closes an idle upgrade transaction.
+  const fill = (row) => {
+    const out = { libKey: row.libKey ?? matchExercise(row.name)?.key ?? null, group: row.group ?? null };
+    if (row.steps === undefined) {
+      const p = setPlan(null, row.notes);
+      out.steps = p ? p.reps : null;
+      out.stepLoads = p ? p.loads : null;
+    }
+    return out;
+  };
+  await tx.table('planExercises').toCollection().modify((row) => { Object.assign(row, fill(row)); });
+  await tx.table('sessionExercises').toCollection().modify((row) => { Object.assign(row, fill(row)); });
 });
 
 export function newId() {

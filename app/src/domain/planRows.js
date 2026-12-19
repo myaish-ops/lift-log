@@ -9,6 +9,7 @@
 // Nothing is guessed: anything unclear comes back as a question for the user.
 
 import { parseSetsReps } from './parse.js';
+import { setPlan, supersetFromName } from './pyramid.js';
 
 const text = (v) => (v === null || v === undefined ? '' : String(v).trim().replace(/\s+/g, ' '));
 const MAX_NAME = 80;
@@ -17,7 +18,8 @@ const MAX_NOTE = 280;
 /**
  * @param {unknown[][]} rows cell values, first three columns used
  * @returns {{
- *   days: {name:string, exercises:{row:number, name:string, sets:number|null, target:object|null, notes:string}[]}[],
+ *   days: {name:string, exercises:{row:number, name:string, sets:number|null, target:object|null, notes:string,
+ *     steps:{min:number,max:number}[]|null, stepLoads:number[]|null, group:string|null}[]}[],
  *   issues: {row:number, level:'error'|'question', message:string}[] }}
  *   row numbers are 1-based, as Excel shows them
  */
@@ -34,7 +36,8 @@ export function readPlanRows(rows) {
     const [a, b, c] = [0, 1, 2].map((k) => text(rows[i]?.[k]));
     if (!a && !b && !c) continue;
 
-    if (a && !b && !c) {
+    // A fourth cell saying "exercise" marks a row as an exercise even with nothing else on it (typed text uses this).
+    if (a && !b && !c && rows[i]?.[3] !== 'exercise') {
       current = { name: a.slice(0, MAX_NAME), exercises: [] };
       days.push(current);
       continue;
@@ -54,15 +57,30 @@ export function readPlanRows(rows) {
     if (a.length > MAX_NAME) issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: the exercise name is longer than ${MAX_NAME} characters.` });
     if (c.length > MAX_NOTE) issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: the note is longer than ${MAX_NOTE} characters.` });
 
+    const ss = supersetFromName(a);
+    const name = (ss ? ss.name : a).slice(0, MAX_NAME);
+    const steps = setPlan(b, c);
     const parsed = b ? parseSetsReps(b) : null;
+    let target = parsed?.target ?? null;
+    if (steps && (!target || target.kind !== 'reps')) {
+      target = {
+        kind: 'reps',
+        min: Math.min(...steps.reps.map((r) => r.min)),
+        max: Math.max(...steps.reps.map((r) => r.max)),
+        perSide: false,
+      };
+    }
     const exercise = {
       row: rowNo,
-      name: a.slice(0, MAX_NAME),
-      sets: parsed?.sets ?? null,
-      target: parsed?.target ?? null,
+      name,
+      sets: steps ? steps.sets : parsed?.sets ?? null,
+      target,
       notes: c.slice(0, MAX_NOTE),
+      steps: steps ? steps.reps : null,
+      stepLoads: steps?.loads ?? null,
+      group: ss ? ss.group : null,
     };
-    if (!b) {
+    if (!b && !steps) {
       issues.push({ row: rowNo, level: 'question', message: `How many sets and reps for ${exercise.name}?` });
     } else if (exercise.sets === null) {
       issues.push({ row: rowNo, level: 'question', message: `How many sets of ${exercise.name}? ("${b}" has no set count.)` });

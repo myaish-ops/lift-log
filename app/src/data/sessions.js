@@ -1,6 +1,7 @@
 // Workout sessions: start, log sets, finish. Every call writes straight to the device.
 import { db, newId, timeZone, setMeta } from './db.js';
 import { localDateOf } from '../domain/dates.js';
+import { exerciseKey } from '../domain/workout.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -33,11 +34,16 @@ export async function startSession(plan, day) {
         position: i,
         slotId: ex.slotId,
         exerciseKey: ex.exerciseKey,
+        libKey: ex.libKey ?? null,
         name: ex.name,
         kind: ex.kind,
         targetSets: ex.sets,
         target: ex.target,
+        steps: ex.steps ?? null,
+        stepLoads: ex.stepLoads ?? null,
+        group: ex.group ?? null,
         notes: ex.notes,
+        swappedFrom: null,
       });
       for (let s = 0; s < ex.sets; s += 1) {
         await db.sets.add(blankSet(seId, sessionId, s, 'working'));
@@ -144,4 +150,30 @@ export async function exposuresFor(key, opts = {}) {
     });
   }
   return out.sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+}
+
+/**
+ * Swaps an exercise in this workout only (the plan stays as it is). The sets log
+ * to the exercise actually done, so its history and records are the ones that grow.
+ * Values typed but not ticked are cleared when the way of logging changes.
+ */
+export async function swapExercise(sessionExerciseId, exercise) {
+  const se = await db.sessionExercises.get(sessionExerciseId);
+  if (!se) return;
+  await db.transaction('rw', db.sessionExercises, db.sets, async () => {
+    await db.sessionExercises.update(se.id, {
+      name: exercise.name,
+      exerciseKey: exerciseKey(exercise.name),
+      libKey: exercise.custom ? null : exercise.key,
+      kind: exercise.kind,
+      swappedFrom: se.swappedFrom ?? se.name,
+      // A pyramid belongs to the planned lift; the new one keeps the overall target.
+      steps: null,
+      stepLoads: null,
+    });
+    if (exercise.kind !== se.kind) {
+      const open = await db.sets.where('sessionExerciseId').equals(se.id).filter((x) => !x.completed).toArray();
+      for (const x of open) await db.sets.update(x.id, { loadKg: null, reps: null, durationS: null, distanceM: null });
+    }
+  });
 }

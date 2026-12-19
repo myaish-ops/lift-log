@@ -4,10 +4,11 @@ import { TabBar } from './ui/TabBar.jsx';
 import { Today } from './screens/Today.jsx';
 import { Logger } from './screens/Logger.jsx';
 import { Summary } from './screens/Summary.jsx';
-import { History, Plans, Progress } from './screens/Screens.jsx';
+import { History, Progress } from './screens/Screens.jsx';
+import { Plans, PlanView, PlanEditor, ImportPlan } from './screens/PlanScreens.jsx';
 
 const TITLES = {
-  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session',
+  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import',
 };
 
 export function App() {
@@ -24,6 +25,9 @@ export function App() {
   else if (name === 'session' && param) screen = <Summary id={param} mode="view" />;
   else if (name === 'history') screen = <History />;
   else if (name === 'plans') screen = <Plans />;
+  else if (name === 'plan' && param) screen = <PlanView id={param} />;
+  else if (name === 'edit' && param) screen = <PlanEditor id={param} />;
+  else if (name === 'import') screen = <ImportPlan />;
   else if (name === 'progress') screen = <Progress />;
   else screen = <Today />;
 
