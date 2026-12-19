@@ -1,0 +1,41 @@
+/* Lift Log design tokens. Colours carry meaning:
+   --good means progressed, --held means held, --drop means dropped. Nothing else uses them. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0e1110;
+  --surface: #161a18;
+  --surface-2: #1d2220;
+  --nav: #121614;
+  --line: #2a302d;
+  --line-strong: #4a534e;
+
+  --text: #eef1ee;
+  --text-muted: #9aa39e;
+  --text-hint: #6f7873;
+
+  --good: #7ee2a8;
+  --good-ink: #0b1a12;
+  --good-tint: rgba(126, 226, 168, 0.12);
+  --held: #5b6560;
+  --drop: #f2a285;
+  --drop-ink: #2a1409;
+
+  --font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+
+  --radius-s: 10px;
+  --radius-m: 14px;
+  --radius-l: 20px;
+  --radius-xl: 24px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --tap: 44px;
+  --nav-height: 64px;
+}
