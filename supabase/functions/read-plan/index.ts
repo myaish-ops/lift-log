@@ -19,7 +19,7 @@ const GEMINI_MODELS = [
   { model: 'gemini-3.6-flash', thinking: 'minimal', timeoutMs: 40_000 },
 ];
 const CLAUDE_MODEL = Deno.env.get('READ_PLAN_MODEL') ?? 'claude-sonnet-5-5';
-const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://lift-log-v2.netlify.app,http://localhost:5173,http://localhost:4173')
+const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://lift-log-v2.netlify.app,https://v2--lift-log-v2.netlify.app,http://localhost:5173,http://localhost:4173')
   .split(',').map((s) => s.trim());
 
 function cors(origin: string | null) {
