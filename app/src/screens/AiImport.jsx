@@ -1,5 +1,5 @@
 // Read a photo or messy notes with AI. Needs the internet and a sign-in (so nobody can run up the AI bill).
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { cloudReady, readPlanWithAi } from '../data/cloud.js';
 import { SignIn, useUser } from './Account.jsx';
 import { draftFromRows, rowsFromAi } from '../data/planDraft.js';
@@ -69,11 +69,7 @@ export function AiImport({ onDraft }) {
         <div class="row-gap"><Icon name="sparkle" size={18} /><h2 class="h2">Read with AI</h2></div>
       </div>
       <p class="muted small">Signed in as {user.email}. A photo of a handwritten or printed plan works, or paste notes in any shape. You check everything before it's saved.</p>
-      <label class={`btn-secondary file-btn${busy ? ' disabled' : ''}`}>
-        <Icon name="camera" size={18} />{photo ? `Photo: ${photo.name}` : 'Take or choose a photo'}
-        <input type="file" accept="image/*" disabled={busy} onChange={(e) => { setPhoto(e.currentTarget.files?.[0] ?? null); setError(''); }} />
-      </label>
-      {photo && <button class="link-btn" onClick={() => setPhoto(null)}>Remove photo</button>}
+      <PhotoPick photo={photo} busy={busy} onChange={(f) => { setPhoto(f); setError(''); }} />
       <label class="field">
         <span class="field-label">Or paste your notes</span>
         <textarea class="text-input" value={text} placeholder={'e.g. mon chest/tris — bench 4 sets 6-8, inclines 3x10, flys, dips till failure…'} onInput={(e) => { setText(e.currentTarget.value); setError(''); }} />
@@ -82,5 +78,38 @@ export function AiImport({ onDraft }) {
       <button class="btn-primary" disabled={busy} onClick={read}>{busy ? 'Reading… (up to 30 s)' : 'Read my plan'}</button>
       <p class="muted small">Your photo or text goes to Google's Gemini to be read. On its free plan, Google may use what's sent to improve its products, so leave out anything private. Lift Log doesn't keep it.</p>
     </section>
+  );
+}
+
+/** The chosen photo as a small preview, with Change and Remove, or a button to pick one. */
+function PhotoPick({ photo, busy, onChange }) {
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!photo) { setUrl(null); return undefined; }
+    const u = URL.createObjectURL(photo);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [photo]);
+
+  const picker = (label, cls) => (
+    <label class={`${cls} file-btn${busy ? ' disabled' : ''}`}>
+      {label}
+      <input type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) onChange(f); }} />
+    </label>
+  );
+
+  if (!photo) return picker(<><Icon name="camera" size={18} />Take or choose a photo</>, 'btn-secondary');
+  return (
+    <div class="photo-pick">
+      {url && <img src={url} alt="The photo to read" />}
+      <div class="info">
+        <div class="name">Photo ready</div>
+        <div class="file-name">{photo.name}</div>
+      </div>
+      <div class="stack-1">
+        {picker('Change', 'btn-small')}
+        <button class="btn-small" disabled={busy} onClick={() => onChange(null)}>Remove</button>
+      </div>
+    </div>
   );
 }

@@ -12,11 +12,16 @@ const TITLES = {
   today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account',
 };
 
+// Screens with their own back button and text boxes or a workout in progress: no tab bar,
+// so nothing fixed at the bottom jumps about when the keyboard or a photo picker opens.
+const NO_TABS = new Set(['log', 'edit', 'import', 'account']);
+
 export function App() {
   const { name, param } = useRoute();
 
   useEffect(() => {
     document.title = `${TITLES[name]} · Lift Log`;
+    document.body.classList.toggle('no-tabs', NO_TABS.has(name));
     window.scrollTo(0, 0);
   }, [name, param]);
 
@@ -36,7 +41,7 @@ export function App() {
   return (
     <>
       {screen}
-      {name !== 'log' && <TabBar active={tabFor(name)} />}
+      {!NO_TABS.has(name) && <TabBar active={tabFor(name)} />}
     </>
   );
 }
