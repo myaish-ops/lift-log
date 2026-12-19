@@ -1,6 +1,8 @@
 // read-plan: turns a photo or messy text of a workout plan into days and exercises, with questions
 // about anything unclear. Signed-in people only, with a daily limit. The AI key stays in Supabase secrets.
 //
+// AI: Google Gemini (free tier) by default, set with GEMINI_API_KEY. AI_PROVIDER=anthropic uses Claude instead.
+//
 // Request:  POST { text?: string, image?: base64 JPEG }   with the person's access token as Bearer
 // Response: { plan_name, days: [{ name, exercises: [{ name, sets_reps, notes, superset }] }], questions: [], remaining }
 
@@ -9,7 +11,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const DAILY_LIMIT = 10;
 const MAX_TEXT = 20_000;
 const MAX_IMAGE_B64 = 6_000_000; // about 4.5 MB of JPEG
-const MODEL = Deno.env.get('READ_PLAN_MODEL') ?? 'claude-sonnet-5-5';
+const PROVIDER = Deno.env.get('AI_PROVIDER') ?? 'gemini';
+const GEMINI_MODELS = (Deno.env.get('GEMINI_MODELS') ?? 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',').map((s) => s.trim());
+const CLAUDE_MODEL = Deno.env.get('READ_PLAN_MODEL') ?? 'claude-sonnet-5-5';
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://lift-log-v2.netlify.app,http://localhost:5173,http://localhost:4173')
   .split(',').map((s) => s.trim());
 
@@ -83,6 +87,111 @@ const TOOL = {
   },
 };
 
+/** The same shape as TOOL.input_schema, using only keywords Gemini's structured output understands. */
+const PLAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    plan_name: { type: 'string' },
+    days: {
+      type: 'array',
+      maxItems: 14,
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          exercises: {
+            type: 'array',
+            maxItems: 30,
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                sets_reps: { type: 'string' },
+                notes: { type: 'string' },
+                superset: { type: 'string' },
+              },
+              required: ['name', 'sets_reps'],
+            },
+          },
+        },
+        required: ['name', 'exercises'],
+      },
+    },
+    questions: { type: 'array', maxItems: 8, items: { type: 'string' } },
+  },
+  required: ['plan_name', 'days', 'questions'],
+};
+
+class AiBusy extends Error {}
+
+/** JSON from a model's text, with or without ``` fences around it. */
+function parseJsonText(text: string) {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  return JSON.parse(t);
+}
+
+async function readWithGemini(apiKey: string, image: string, userText: string) {
+  const parts: unknown[] = [];
+  if (image) parts.push({ inlineData: { mimeType: 'image/jpeg', data: image } });
+  parts.push({ text: `${userText}\n\nAnswer with JSON only, in the save_plan shape: {"plan_name", "days": [{"name", "exercises": [{"name", "sets_reps", "notes", "superset"}]}], "questions": []}.` });
+  // Structured output settings have changed names over time: try the current one, then older ones.
+  const configs = [
+    { responseFormat: { text: { mimeType: 'application/json', schema: PLAN_SCHEMA } } },
+    { responseMimeType: 'application/json', responseJsonSchema: PLAN_SCHEMA },
+    { responseMimeType: 'application/json' },
+  ];
+  let busy = false;
+  for (const model of GEMINI_MODELS) {
+    for (const generationConfig of configs) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: [{ role: 'user', parts }],
+          generationConfig: { ...generationConfig, temperature: 0.1, maxOutputTokens: 8192 },
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (res.status === 400) { console.error('gemini 400', model, (await res.text()).slice(0, 300)); continue; } // try the next settings
+      if (res.status === 429 || res.status === 503) { busy = true; break; } // this model is busy: try the next model
+      if (res.status === 404) break; // model not available: try the next model
+      if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const out = await res.json();
+      const text = (out.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
+      if (!text) throw new Error(`Gemini gave no text (${out.candidates?.[0]?.finishReason ?? 'no candidate'})`);
+      return parseJsonText(text);
+    }
+  }
+  if (busy) throw new AiBusy('All Gemini models are busy or over the free limit');
+  throw new Error('No Gemini model accepted the request');
+}
+
+async function readWithClaude(apiKey: string, image: string, userText: string) {
+  const content: unknown[] = [];
+  if (image) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
+  content.push({ type: 'text', text: userText });
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: CLAUDE_MODEL,
+      max_tokens: 4096,
+      system: SYSTEM,
+      tools: [TOOL],
+      tool_choice: { type: 'tool', name: 'save_plan' },
+      messages: [{ role: 'user', content }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (res.status === 429 || res.status === 529) throw new AiBusy('Claude is busy');
+  if (!res.ok) throw new Error(`Claude ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const out = await res.json();
+  const call = (out.content ?? []).find((c: any) => c.type === 'tool_use' && c.name === 'save_plan');
+  if (!call) throw new Error('No plan in the AI answer');
+  return call.input;
+}
+
 function adminClient() {
   const url = Deno.env.get('SUPABASE_URL')!;
   // The new secret key first; the legacy service-role key while it still exists.
@@ -119,8 +228,8 @@ Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405, origin);
-  // Off until sign-in emails are set up (Stage 4). Turn on with the READ_PLAN_ENABLED=true secret.
-  if (Deno.env.get('READ_PLAN_ENABLED') !== 'true') return json({ error: 'AI reading is coming soon.' }, 503, origin);
+  // Off switch: set the READ_PLAN_ENABLED secret to "false" to pause AI reading.
+  if (Deno.env.get('READ_PLAN_ENABLED') === 'false') return json({ error: 'AI reading is paused. Type or paste the plan instead.' }, 503, origin);
 
   // Who is asking?
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -141,7 +250,7 @@ Deno.serve(async (req) => {
   if (image.length > MAX_IMAGE_B64) return json({ error: 'That photo is too large.' }, 413, origin);
   if (image && !/^[A-Za-z0-9+/=]+$/.test(image)) return json({ error: 'That photo could not be read.' }, 400, origin);
 
-  const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  const apiKey = Deno.env.get(PROVIDER === 'anthropic' ? 'ANTHROPIC_API_KEY' : 'GEMINI_API_KEY');
   if (!apiKey) return json({ error: 'AI reading is not set up on the server yet.' }, 500, origin);
 
   // Count the read before calling the AI; give it back if the AI call fails.
@@ -149,35 +258,14 @@ Deno.serve(async (req) => {
   if (useError) return json({ error: 'AI reading is not set up on the server yet.' }, 500, origin);
   if (used === -1) return json({ error: `You've used today's ${DAILY_LIMIT} AI reads. Try again tomorrow, or type the plan in.` }, 429, origin);
 
-  const content: unknown[] = [];
-  if (image) content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } });
-  content.push({ type: 'text', text: text ? `The plan as typed:\n<plan>\n${text}\n</plan>` : 'Read the plan in this photo.' });
-
+  const userText = text ? `The plan as typed:\n<plan>\n${text}\n</plan>` : 'Read the plan in this photo.';
   try {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 4096,
-        system: SYSTEM,
-        tools: [TOOL],
-        tool_choice: { type: 'tool', name: 'save_plan' },
-        messages: [{ role: 'user', content }],
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!res.ok) {
-      console.error('anthropic error', res.status, (await res.text()).slice(0, 500));
-      throw new Error(`AI ${res.status}`);
-    }
-    const out = await res.json();
-    const call = (out.content ?? []).find((c: any) => c.type === 'tool_use' && c.name === 'save_plan');
-    if (!call) throw new Error('No plan in the AI answer');
-    return json({ ...clean(call.input), remaining: Math.max(0, DAILY_LIMIT - used) }, 200, origin);
+    const raw = PROVIDER === 'anthropic' ? await readWithClaude(apiKey, image, userText) : await readWithGemini(apiKey, image, userText);
+    return json({ ...clean(raw), remaining: Math.max(0, DAILY_LIMIT - used) }, 200, origin);
   } catch (e) {
     console.error('read-plan failed', String(e));
     await admin.rpc('refund_ai_read', { p_user: user.id });
+    if (e instanceof AiBusy) return json({ error: 'The free AI reader is busy right now. Try again in a few minutes, or type the plan in.' }, 503, origin);
     return json({ error: 'The AI reader had a problem. Try again in a moment.' }, 502, origin);
   }
 });

@@ -105,10 +105,10 @@ def main():
             pg.get_by_role('button', name='Save plan').click()
             expect(pg.get_by_text('Version 1 · current')).to_be_visible()
             pg.goto(f'{URL}/#/plans')
-            expect(pg.locator('.link-card')).to_have_count(2)
+            expect(pg.locator('[aria-label="Your plans"] .link-card')).to_have_count(2)
             print('spreadsheet import: 45 exercises, no questions')
             # Switch back to the typed plan.
-            pg.locator('.link-card').filter(has_text='Typed plan').click()
+            pg.locator('[aria-label="Your plans"] .link-card').filter(has_text='Typed plan').click()
             pg.get_by_role('button', name='Use this plan').click()
             expect(pg.get_by_text('Active plan')).to_be_visible()
 
@@ -151,7 +151,7 @@ def main():
 
         # The plan itself still says Bench press.
         pg.goto(f'{URL}/#/plans')
-        pg.locator('.link-card').filter(has_text='Typed plan').click()
+        pg.locator('[aria-label="Your plans"] .link-card').filter(has_text='Typed plan').click()
         expect(pg.get_by_text('Bench press', exact=True)).to_be_visible()
 
         # 5. Week start.

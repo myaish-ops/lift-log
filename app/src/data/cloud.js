@@ -1,5 +1,5 @@
 // The Supabase client, loaded only when a cloud feature is used, so the logger stays small and offline-first.
-import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { SUPABASE_URL, SUPABASE_KEY, GOOGLE_SIGNIN_ENABLED } from '../config.js';
 
 let clientPromise = null;
 
@@ -8,7 +8,8 @@ export const cloudReady = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
 export function cloud() {
   if (!cloudReady()) return Promise.reject(new Error('The cloud side is not set up yet.'));
   clientPromise ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(SUPABASE_URL, SUPABASE_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    // PKCE puts the Google sign-in result in ?code=…, which leaves the #/ routes alone.
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
   }));
   return clientPromise;
 }
@@ -25,6 +26,48 @@ export async function verifyCode(email, token) {
   const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
   if (error) throw new Error(friendlyAuthError(error));
   return data.user;
+}
+
+export const googleReady = () => cloudReady() && GOOGLE_SIGNIN_ENABLED;
+
+/** Goes to Google and comes back to the Account screen. */
+export async function signInWithGoogle() {
+  const sb = await cloud();
+  const { error } = await sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}/#/account` },
+  });
+  if (error) throw new Error(friendlyAuthError(error));
+}
+
+/** Finishes a Google sign-in when the page opens with ?code=… in its address. */
+export async function finishRedirectSignIn() {
+  if (!cloudReady() || !new URLSearchParams(window.location.search).has('code')) return;
+  const sb = await cloud();
+  await sb.auth.getSession(); // the client swaps the code for a session here
+  const url = new URL(window.location.href);
+  url.searchParams.delete('code');
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+}
+
+/** Calls fn whenever someone signs in or out. */
+export async function onAuthChange(fn) {
+  if (!cloudReady()) return () => {};
+  const sb = await cloud();
+  const { data } = sb.auth.onAuthStateChange((_event, session) => fn(session?.user ?? null));
+  return () => data.subscription.unsubscribe();
+}
+
+/** Deletes the account and everything in it from the cloud. */
+export async function deleteAccount() {
+  const sb = await cloud();
+  const { data, error } = await sb.functions.invoke('delete-account', { body: { confirm: 'DELETE' } });
+  if (error) {
+    let detail = null;
+    try { detail = await error.context?.json?.(); } catch { /* no body */ }
+    throw new Error(detail?.error ?? 'The account could not be deleted. Check your connection and try again.');
+  }
+  return data;
 }
 
 export async function currentUser() {

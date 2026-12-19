@@ -6,9 +6,10 @@ import { Logger } from './screens/Logger.jsx';
 import { Summary } from './screens/Summary.jsx';
 import { History, Progress } from './screens/Screens.jsx';
 import { Plans, PlanView, PlanEditor, ImportPlan } from './screens/PlanScreens.jsx';
+import { Account } from './screens/Account.jsx';
 
 const TITLES = {
-  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import',
+  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account',
 };
 
 export function App() {
@@ -28,6 +29,7 @@ export function App() {
   else if (name === 'plan' && param) screen = <PlanView id={param} />;
   else if (name === 'edit' && param) screen = <PlanEditor id={param} />;
   else if (name === 'import') screen = <ImportPlan />;
+  else if (name === 'account') screen = <Account />;
   else if (name === 'progress') screen = <Progress />;
   else screen = <Today />;
 

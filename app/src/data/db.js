@@ -35,6 +35,11 @@ db.version(2).stores({
   await tx.table('sessionExercises').toCollection().modify((row) => { Object.assign(row, fill(row)); });
 });
 
+// Stage 4: what was last synced for each record (a fingerprint), so only changes are sent.
+db.version(3).stores({
+  syncState: 'key',
+});
+
 export function newId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

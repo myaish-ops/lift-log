@@ -334,3 +334,7 @@ textarea.text-input { min-height: 180px; line-height: 1.45; resize: vertical; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .file-btn.disabled { opacity: 0.6; }
 .file-btn:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+.divider { display: flex; align-items: center; gap: 10px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.sync-line { font-size: 14px; color: var(--text-muted); }
+.sync-line.error { color: var(--drop); opacity: 0.9; }

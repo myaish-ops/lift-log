@@ -1,12 +1,12 @@
 // Read a photo or messy notes with AI. Needs the internet and a sign-in (so nobody can run up the AI bill).
-import { useEffect, useState } from 'preact/hooks';
-import { cloudReady, currentUser, sendCode, verifyCode, signOut, readPlanWithAi } from '../data/cloud.js';
+import { useState } from 'preact/hooks';
+import { cloudReady, readPlanWithAi } from '../data/cloud.js';
+import { SignIn, useUser } from './Account.jsx';
 import { draftFromRows, rowsFromAi } from '../data/planDraft.js';
 import { listCustomExercises } from '../data/plans.js';
-import { AI_DAILY_LIMIT, AI_IMPORT_ENABLED } from '../config.js';
+import { AI_DAILY_LIMIT, AI_IMPORT_ENABLED, ACCOUNTS_ENABLED } from '../config.js';
 import { Icon } from '../ui/Icon.jsx';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Shrinks a photo to at most 1600 px on its long side, as JPEG, and returns base64 without the data: prefix. */
 async function photoToJpeg(file) {
@@ -21,22 +21,17 @@ async function photoToJpeg(file) {
 }
 
 export function AiImport({ onDraft }) {
-  const [user, setUser] = useState(undefined);
-  const [step, setStep] = useState('email');
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const user = useUser();
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (AI_IMPORT_ENABLED) currentUser().then(setUser, () => setUser(null)); }, []);
-
-  if (!AI_IMPORT_ENABLED || !cloudReady()) {
+  if (!AI_IMPORT_ENABLED || !ACCOUNTS_ENABLED || !cloudReady()) {
     return (
       <section class="card coming stack-3">
         <div class="row-gap"><Icon name="sparkle" size={18} /><h2 class="h2">Coming with accounts</h2></div>
-        <p class="muted body">Reading a photo or messy notes with AI arrives with sign-in, in Stage 4. For now, type or paste your plan, or use the spreadsheet. Both are read on your phone.</p>
+        <p class="muted body">Reading a photo or messy notes with AI switches on with sign-in. For now, type or paste your plan, or use the spreadsheet. Both are read on your phone.</p>
       </section>
     );
   }
@@ -52,35 +47,7 @@ export function AiImport({ onDraft }) {
     return (
       <section class="card stack-3">
         <div class="row-gap"><Icon name="sparkle" size={18} /><h2 class="h2">Sign in to use AI reading</h2></div>
-        <p class="muted small">AI reading costs a little each time, so it needs a sign-in, with {AI_DAILY_LIMIT} reads a day. Everything else works without an account.</p>
-        {step === 'email' ? (
-          <>
-            <label class="field">
-              <span class="field-label">Email</span>
-              <input class="text-input" type="email" inputmode="email" autocomplete="email" value={email} aria-invalid={!!error} onInput={(e) => { setEmail(e.currentTarget.value); setError(''); }} />
-              {error && <span class="field-msg">{error}</span>}
-            </label>
-            <button class="btn-primary" disabled={busy} onClick={() => run(async () => {
-              if (!EMAIL.test(email.trim())) throw new Error('Enter a valid email address');
-              await sendCode(email.trim());
-              setStep('code');
-            })}>{busy ? 'Sending…' : 'Email me a code'}</button>
-          </>
-        ) : (
-          <>
-            <p class="body">We sent a 6-digit code to {email.trim()}.</p>
-            <label class="field">
-              <span class="field-label">Code</span>
-              <input class="text-input" inputmode="numeric" autocomplete="one-time-code" maxLength={8} value={code} aria-invalid={!!error} onInput={(e) => { setCode(e.currentTarget.value.replace(/\D/g, '')); setError(''); }} />
-              {error && <span class="field-msg">{error}</span>}
-            </label>
-            <button class="btn-primary" disabled={busy} onClick={() => run(async () => {
-              if (code.length < 6) throw new Error('Enter the code from the email');
-              setUser(await verifyCode(email.trim(), code));
-            })}>{busy ? 'Checking…' : 'Sign in'}</button>
-            <button class="link-btn" onClick={() => { setStep('email'); setCode(''); setError(''); }}>Use a different email</button>
-          </>
-        )}
+        <SignIn intro={`AI reading needs a free account, with ${AI_DAILY_LIMIT} reads a day, so nobody can use up the free allowance. Everything else works without one.`} />
       </section>
     );
   }
@@ -100,7 +67,6 @@ export function AiImport({ onDraft }) {
     <section class="card stack-3">
       <div class="row-between">
         <div class="row-gap"><Icon name="sparkle" size={18} /><h2 class="h2">Read with AI</h2></div>
-        <button class="link-btn" onClick={() => run(async () => { await signOut(); setUser(null); setStep('email'); })}>Sign out</button>
       </div>
       <p class="muted small">Signed in as {user.email}. A photo of a handwritten or printed plan works, or paste notes in any shape. You check everything before it's saved.</p>
       <label class={`btn-secondary file-btn${busy ? ' disabled' : ''}`}>
@@ -114,7 +80,7 @@ export function AiImport({ onDraft }) {
       </label>
       {error && <span class="field-msg" role="status">{error}</span>}
       <button class="btn-primary" disabled={busy} onClick={read}>{busy ? 'Reading… (up to 30 s)' : 'Read my plan'}</button>
-      <p class="muted small">Your photo or text is sent to Lift Log's server and an AI service to be read, and isn't kept there.</p>
+      <p class="muted small">Your photo or text goes to Google's Gemini to be read. On its free plan, Google may use what's sent to improve its products, so leave out anything private. Lift Log doesn't keep it.</p>
     </section>
   );
 }

@@ -4,26 +4,35 @@ Your training. Measured over time.
 
 This folder holds Lift Log v2. The current app (`/index.html` at the repo root) is not touched by anything here.
 
-## Status: Stage 3, plans and import
+## Status: Stage 4, accounts and sync
 
 The app (Vite + Preact) logs workouts on the device with no signal needed:
 
 - **Today**: next day in rotation, pick another day, what to beat, this week (week start is a setting).
-- **Logger**: grey hints from last time (one tap on an empty set repeats them), warm-up and drop sets, rest timer read from the plan's notes, "+" when a set beats last time, light one-line messages for numbers that don't make sense, swap an exercise for this workout only, pyramids with a target per set, supersets (rest only after the last exercise of the pair).
+- **Logger**: grey hints from last time, warm-up and drop sets, rest timer from the plan's notes, light messages for numbers that don't make sense, swap an exercise for one workout, pyramids with a target per set, supersets.
 - **Summary**: records (measured vs estimated), progressed/held/dropped per exercise, light-day tag.
-- **Plans**: build and edit plans, every save kept as a new version, switch between plans, delete. Import typed text or a spreadsheet (.xlsx or .csv) on the phone; anything unclear is listed to check.
+- **Plans**: build and edit plans (each save a new version), switch, delete. Import typed text or a spreadsheet on the phone, or a photo or messy notes with AI (Gemini, signed in, 10 a day).
+- **Account & backup**: optional sign-in with an emailed code. Everything syncs between devices; the phone always saves first and syncs when online. Sign out (keep or remove the phone's copy), a different account on the same phone (asked first), delete account. Backup (.json) and restore, and a spreadsheet of every set (.csv), with or without an account.
 - **Exercise library**: about 150 lifts with the muscles they train (`src/data/library.js`), plus your own.
 
-Data lives in IndexedDB (`src/data/`). Offline via a service worker.
+Data lives in IndexedDB (`src/data/`). Offline via a service worker; app updates switch over when you leave a workout (`src/lib/updates.js`).
 
-AI reading of a photo or messy notes is built (`src/screens/AiImport.jsx`, `supabase/functions/read-plan`) but switched off until sign-in arrives with accounts in Stage 4. It needs a custom SMTP sender so the sign-in email can carry a code. To switch it on: set `AI_IMPORT_ENABLED` in `src/config.js` and the `READ_PLAN_ENABLED=true` secret in Supabase.
+Switches: `VITE_ACCOUNTS_ENABLED` and `VITE_AI_IMPORT_ENABLED` (set in `netlify.toml`), `GOOGLE_SIGNIN_ENABLED` in `src/config.js`.
+
+### How sync works
+
+`src/data/syncCore.js` (pure, tested) and `src/data/sync.js`. For every record the phone remembers a fingerprint of the version last synced. A sync sends records whose fingerprint changed and marks removed ones as deleted, then fetches records changed in the cloud since the last sync. A record changed on the phone since the last sync is never overwritten by an older cloud copy: the phone's version is sent and wins. The server sets `updated_at`, so device clocks don't matter.
 
 ## Cloud side (Supabase)
 
 `supabase/` holds the server parts:
 
-- `migrations/`: the `ai_usage` table (a daily AI-read count per person, Row Level Security on, only the function can change it).
-- `functions/read-plan/`: reads a plan with the Anthropic API. It checks the sign-in itself (`verify_jwt = false`, see `config.toml`) and keeps the AI key in Supabase secrets. The app only holds the publishable key.
+- `migrations/`: `records` (every synced record as JSON, one row each, Row Level Security so each person reads and writes only their own rows; the server sets `updated_at`) and `ai_usage` (a daily AI-read count per person that only the function can change).
+- `functions/read-plan/`: reads a plan with Google Gemini (free tier, `GEMINI_API_KEY`), or Claude with `AI_PROVIDER=anthropic`. Pause it with the `READ_PLAN_ENABLED=false` secret.
+- `functions/delete-account/`: deletes the signed-in person's account; their rows go with it.
+- `tests/isolation.sql`: a two-person check that nobody can read, change, delete or forge another person's rows. It rolls itself back.
+
+Both functions check the sign-in themselves (`verify_jwt = false`, see `config.toml`) and keep keys in Supabase secrets. The app only holds the publishable key. Sign-in emails go through the project's custom SMTP and carry a 6-digit code (the templates use `{{ .Token }}`), which works inside the Home Screen app.
 
 ## Calculation engine (Stage 1)
 
@@ -56,6 +65,8 @@ npm test        # unit tests
 # end-to-end (needs Python Playwright and a running preview):
 # npm run build && npx vite preview --port 4173
 # LIFTLOG_URL=http://localhost:4173 python3 tests/e2e/stage3.py path/to/plan.xlsx
+# python3 tests/e2e/updates.py
+# VITE_ACCOUNTS_ENABLED=true npx vite build --outDir /tmp/acctdist && python3 tests/e2e/stage4.py /tmp/acctdist
 npm run dev     # local app
 npm run build   # production build in dist/
 ```

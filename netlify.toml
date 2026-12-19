@@ -7,6 +7,9 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Accounts, sync and AI plan reading (Stage 4). Set either to "false" to switch it off in the app.
+  VITE_ACCOUNTS_ENABLED = "true"
+  VITE_AI_IMPORT_ENABLED = "true"
 
 [[headers]]
   for = "/*"
