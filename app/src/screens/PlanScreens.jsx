@@ -7,7 +7,7 @@ import {
   listCustomExercises,
 } from '../data/plans.js';
 import {
-  readCell, cellText, draftProblems, draftFromText, draftFromRows, pickPlanSheet, rowsFromCsv, linkExercise,
+  readCell, cellText, draftProblems, draftWarnings, draftFromText, draftFromRows, pickPlanSheet, rowsFromCsv, linkExercise,
 } from '../data/planDraft.js';
 import { formatTarget } from '../domain/workout.js';
 import { formatSteps } from '../domain/pyramid.js';
@@ -174,6 +174,16 @@ function sourceLabel(s) {
 
 // ---------- build or edit ----------
 
+/** reps, time or distance: what a target counts. */
+const targetFamily = (t) => (t?.kind === 'time' ? 'time' : t?.kind === 'distance' ? 'distance' : 'reps');
+
+/** A sensible starting target for a newly chosen exercise. */
+function defaultTargetFor(kind) {
+  if (kind === 'time') return { sets: 1, target: { kind: 'time', min: 600, max: 600 }, steps: null, stepLoads: null };
+  if (kind === 'distance') return { sets: 1, target: { kind: 'distance', min: 40, max: 40 }, steps: null, stepLoads: null };
+  return { sets: 3, target: { kind: 'reps', min: 8, max: 10, perSide: false }, steps: null, stepLoads: null };
+}
+
 const emptyExercise = () => ({ name: '', libKey: null, kind: 'weighted', sets: 3, target: { kind: 'reps', min: 8, max: 10, perSide: false }, steps: null, stepLoads: null, group: null, notes: '' });
 
 /** Where an unsaved draft is kept, so a reload or a call doesn't lose it. */
@@ -201,7 +211,8 @@ export function PlanEditor({ id }) {
     let alive = true;
     (async () => {
       const saved = await getMeta(draftKey(id));
-      if (saved) { if (alive) setState(withUids(saved)); return; }
+      // A draft just handed over by an import is new; one left from before is "resumed".
+      if (saved) { if (alive) setState(withUids({ ...saved, resumed: !saved.fresh, fresh: false })); return; }
       if (isNew) { if (alive) setState(withUids({ draft: { name: '', days: [{ name: 'Day 1', exercises: [] }] }, issues: [], source: 'editor' })); return; }
       const plan = await loadPlan(id);
       if (alive) setState(plan ? withUids({ draft: planToDraft(plan), issues: [], source: 'editor' }) : { missing: true });
@@ -212,7 +223,8 @@ export function PlanEditor({ id }) {
   // Keep the work-in-progress on the device as it changes.
   useEffect(() => {
     if (!state || state.missing) return undefined;
-    const t = setTimeout(() => setMeta(draftKey(id), state), 400);
+    const { resumed, ...keep } = state;
+    const t = setTimeout(() => setMeta(draftKey(id), keep), 400);
     return () => clearTimeout(t);
   }, [state]);
 
@@ -265,12 +277,15 @@ export function PlanEditor({ id }) {
         fresh.name = ex.name;
         fresh.libKey = ex.custom ? null : ex.key;
         fresh.kind = ex.kind;
-        if (ex.kind === 'time') fresh.target = { kind: 'time', min: 600, max: 600 };
-        if (ex.kind === 'distance') fresh.target = { kind: 'distance', min: 40, max: 40 };
-        if (ex.kind === 'time' || ex.kind === 'distance') fresh.sets = 1;
+        Object.assign(fresh, defaultTargetFor(ex.kind));
         list.push(fresh);
       } else {
-        Object.assign(list[index], { name: ex.name, libKey: ex.custom ? null : ex.key, kind: ex.kind });
+        const old = list[index];
+        Object.assign(old, { name: ex.name, libKey: ex.custom ? null : ex.key, kind: ex.kind });
+        // A timed or distance exercise can't keep a reps target (and the other way round).
+        if (targetFamily(old.target) !== targetFamily({ kind: ex.kind === 'time' ? 'time' : ex.kind === 'distance' ? 'distance' : 'reps' })) {
+          Object.assign(old, defaultTargetFor(ex.kind), { cellText: null, cellError: null });
+        }
       }
     });
     setPicker(null);
@@ -280,6 +295,16 @@ export function PlanEditor({ id }) {
     <main class="screen editor">
       <div ref={top} />
       <Header kicker={isNew ? 'New plan' : 'Edit plan'} title={draft.name || 'Untitled plan'} back={back} />
+
+      {state.resumed && (
+        <section class="card stack-2" role="status">
+          <div class="body">You have unsaved changes from earlier, so you're picking up where you left off.</div>
+          <div class="row-gap-8">
+            <button class="btn-small" onClick={() => setState((s) => ({ ...s, resumed: false }))}>Continue</button>
+            <button class="btn-small" onClick={async () => { await setMeta(draftKey(id), null); window.location.reload(); }}>Start over</button>
+          </div>
+        </section>
+      )}
 
       {issues.length > 0 && (
         <section class="card stack-2" aria-label="Check these">
@@ -299,6 +324,13 @@ export function PlanEditor({ id }) {
         </section>
       )}
 
+      {draftWarnings(draft).length > 0 && (
+        <section class="card stack-2" aria-label="Worth a look">
+          <h2 class="h2">Worth a look</h2>
+          <ul class="issues">{draftWarnings(draft).map((w) => <li key={w}>{w}</li>)}</ul>
+        </section>
+      )}
+
       <label class="field">
         <span class="field-label">Plan name</span>
         <input class="text-input" value={draft.name} maxLength={60} placeholder="e.g. Push pull legs" aria-invalid={problems.includes('Give the plan a name.') && !draft.name.trim()} onInput={(e) => { const v = e.currentTarget.value; update((d) => { d.name = v; }); }} />
@@ -306,16 +338,16 @@ export function PlanEditor({ id }) {
 
       {draft.days.map((day, di) => (
         <section key={day.uid} class="card stack-3" aria-label={`Day ${di + 1}`}>
-          <div class="row-gap-8">
-            <label class="field grow">
-              <span class="field-label">Day {di + 1}</span>
-              <input class="text-input" value={day.name} maxLength={80} onInput={(e) => { const v = e.currentTarget.value; update((d) => { d.days[di].name = v; }); }} />
-            </label>
-            <div class="row-gap-4 end">
-              <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} up`} disabled={di === 0} onClick={() => update((d) => { d.days.splice(di - 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="up" size={16} /></button>
-              <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} down`} disabled={di === draft.days.length - 1} onClick={() => update((d) => { d.days.splice(di + 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="down" size={16} /></button>
-              <button class="icon-btn small" aria-label={`Remove ${day.name || `day ${di + 1}`}`} onClick={() => update((d) => { d.days.splice(di, 1); })}><Icon name="trash" size={16} /></button>
+          <div class="stack-2">
+            <div class="row-between">
+              <label class="field-label" for={`day-${day.uid}`}>Day {di + 1}</label>
+              <div class="row-gap-4">
+                <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} up`} disabled={di === 0} onClick={() => update((d) => { d.days.splice(di - 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="up" size={16} /></button>
+                <button class="icon-btn small" aria-label={`Move ${day.name || `day ${di + 1}`} down`} disabled={di === draft.days.length - 1} onClick={() => update((d) => { d.days.splice(di + 1, 0, d.days.splice(di, 1)[0]); })}><Icon name="down" size={16} /></button>
+                <button class="icon-btn small" aria-label={`Remove ${day.name || `day ${di + 1}`}`} onClick={() => update((d) => { d.days.splice(di, 1); })}><Icon name="trash" size={16} /></button>
+              </div>
             </div>
+            <input id={`day-${day.uid}`} class="text-input" value={day.name} maxLength={80} onInput={(e) => { const v = e.currentTarget.value; update((d) => { d.days[di].name = v; }); }} />
           </div>
 
           {day.exercises.map((ex, ei) => (
@@ -357,6 +389,8 @@ const GROUPS = ['', 'A', 'B', 'C', 'D', 'E', 'F'];
 function ExerciseRow({ ex, first, last, onChange, onMove, onRemove, onRename }) {
   const [text, setText] = useState(ex.cellText ?? cellText(ex));
   const [showNotes, setShowNotes] = useState(!!ex.notes);
+  // When the exercise is swapped for one that counts differently, show its new target.
+  useEffect(() => { if (!ex.cellText) setText(cellText(ex)); }, [ex.name, ex.target?.kind]);
   const missing = !ex.sets || !ex.target || ex.target.kind === 'text';
 
   const commit = (value) => {
@@ -407,6 +441,7 @@ function ExerciseRow({ ex, first, last, onChange, onMove, onRemove, onRename }) 
           </select>
         </label>
       </div>
+      {ex.group && <div class="field-hint">Superset {ex.group}: done back to back with the other {ex.group} exercises next to it. Rest comes after the last one.</div>}
       {ex.cellError
         ? <div class="field-msg">{ex.cellError}</div>
         : missing
@@ -434,7 +469,7 @@ export function ImportPlan() {
 
   const openInEditor = async (draft, issues, source, name = '') => {
     if (!draft.days.length) { setError(issues.map((i) => i.message).join(' ') || 'No exercises found.'); return; }
-    await setMeta(draftKey('new'), { draft: { ...draft, name: draft.name || name }, issues, source });
+    await setMeta(draftKey('new'), { draft: { ...draft, name: draft.name || name }, issues, source, fresh: true });
     go('edit', 'new');
   };
 
@@ -488,7 +523,8 @@ export function ImportPlan() {
       {mode === 'text' && (
         <section class="card stack-3">
           <p class="muted body">One exercise per line, with its sets and reps. Put each day's name on its own line.</p>
-          <pre class="example">{'Monday – Upper\nIncline DB press 3x8-10 rest 2 min\nPull-ups 3 x AMRAP\nSquat 10,8,8,6\n\nDay 2:\nLeg press 4 sets of 10'}</pre>
+          <pre class="example">{'Monday – Upper\nIncline DB press 3x8-10 rest 2 min\nPull-ups 3 x AMRAP\nSquat 10,8,8,6\nCurl 3x12 + Pushdown 3x12\n\nDay 2:\nLeg press 4 sets of 10\nSuperset:\nLeg curl 3x12\nCalf raise 3x15'}</pre>
+          <p class="muted small"><strong>Supersets</strong> (done back to back, rest after the last one): join them with “+” on one line, or write “Superset:” and list them underneath, then leave a blank line. Pyramids: reps per set with commas, like 10,8,8,6.</p>
           <label class="field">
             <span class="field-label">Your plan</span>
             <textarea class="text-input" value={text} aria-invalid={!!error} onInput={(e) => { setText(e.currentTarget.value); if (error) setError(''); }} />

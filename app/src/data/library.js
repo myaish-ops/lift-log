@@ -102,7 +102,7 @@ const RAW = [
   // ---- arms
   ['Barbell curl', 'weighted', 'barbell', 'biceps', 'forearms', ['standing barbell curl']],
   ['EZ-bar curl', 'weighted', 'ez-bar', 'biceps', 'forearms', ['ez bar curl', 'ez curl']],
-  ['Dumbbell curl', 'weighted', 'dumbbell', 'biceps', 'forearms', ['db curl', 'alternating dumbbell curl', 'bicep curl']],
+  ['Dumbbell curl', 'weighted', 'dumbbell', 'biceps', 'forearms', ['db curl', 'alternating dumbbell curl', 'bicep curl', 'curl', 'biceps curl']],
   ['Incline dumbbell curl', 'weighted', 'dumbbell', 'biceps', '', ['incline curl']],
   ['Hammer curl', 'weighted', 'dumbbell', 'biceps forearms', '', ['dumbbell hammer curl']],
   ['Rope hammer curl', 'weighted', 'cable', 'biceps forearms', '', ['cable hammer curl', 'cable rope hammer curl']],
@@ -114,7 +114,7 @@ const RAW = [
   ['Reverse curl', 'weighted', 'ez-bar', 'forearms biceps', '', ['reverse grip curl']],
   ['Wrist curl', 'weighted', 'dumbbell', 'forearms', '', []],
   ['Rope triceps pushdown', 'weighted', 'cable', 'triceps', '', ['rope pushdown', 'triceps rope pushdown', 'rope tricep pushdown']],
-  ['Triceps pushdown', 'weighted', 'cable', 'triceps', '', ['tricep pushdown', 'bar pushdown', 'cable pushdown', 'v bar pushdown']],
+  ['Triceps pushdown', 'weighted', 'cable', 'triceps', '', ['tricep pushdown', 'bar pushdown', 'cable pushdown', 'v bar pushdown', 'pushdown', 'push down']],
   ['Overhead rope triceps extension', 'weighted', 'cable', 'triceps', '', ['overhead cable triceps extension', 'overhead rope extension', 'overhead tricep extension']],
   ['Overhead dumbbell triceps extension', 'weighted', 'dumbbell', 'triceps', '', ['dumbbell overhead extension', 'seated overhead triceps extension']],
   ['Skull crusher', 'weighted', 'ez-bar', 'triceps', '', ['skullcrusher', 'lying triceps extension', 'ez bar skull crusher']],

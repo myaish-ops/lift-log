@@ -131,3 +131,45 @@ test("the AI reader's answer goes through the same checks as a spreadsheet", () 
   assert.equal(draft.days[1].exercises[0].steps.length, 4);
   assert.equal(rowsFromAi(null).length, 1);
 });
+
+import { draftWarnings } from '../../src/data/planDraft.js';
+
+test('supersets in typed plans: block, plus sign, one line, and A1/A2', () => {
+  const t = `Arms day
+Superset:
+Cable curl 3x12
+Rope pushdown 3x12
+
+Lateral raise 3x15
+Hammer curl 3x10 + Overhead extension 3x12
+Superset B: Face pull 3x15 / Reverse fly 3x15
+A1. Dips 3x8
+A2. Chin-ups 3x6
+Plank 3x45 s
+Leg day
+A1. Squat 5x5
+A2. Leg curl 3x10
+Superset: Calf raise 3x15, Crunch 3x20`;
+  const { draft, issues } = draftFromText(t);
+  assert.deepEqual(issues, []);
+  const g = (d) => draft.days[d].exercises.map((e) => `${e.group ?? '-'} ${e.name}`);
+  assert.deepEqual(g(0), ['A Cable curl', 'A Rope pushdown', '- Lateral raise', 'B Hammer curl', 'B Overhead extension',
+    'C Face pull', 'C Reverse fly', 'D Dips', 'D Chin-ups', '- Plank']);
+  assert.deepEqual(g(1), ['A Squat', 'A Leg curl', 'B Calf raise', 'B Crunch']);
+  assert.deepEqual(draftWarnings(draft), []);
+});
+
+test('a superset block ends at a blank line, and "Superset" is never a day', () => {
+  const { draft } = draftFromText('Push\nSuperset:\nBench press 3x8\nFly 3x12\n\nDips 3x10');
+  assert.deepEqual(draft.days.map((d) => d.name), ['Push']);
+  assert.deepEqual(draft.days[0].exercises.map((e) => e.group), ['A', 'A', null]);
+});
+
+test('superset checks: a lone letter and a split pair', () => {
+  const ex = (name, group) => ({ name, group, sets: 3, target: { kind: 'reps', min: 8, max: 8 } });
+  const d = { name: 'P', days: [{ name: 'Day', exercises: [ex('A1', 'A'), ex('X', null), ex('A2', 'A'), ex('B1', 'B')] }] };
+  const w = draftWarnings(d);
+  assert.equal(w.length, 2);
+  assert.match(w[0], /superset A exercises aren't next to each other/);
+  assert.match(w[1], /superset B has only one exercise/);
+});

@@ -57,26 +57,101 @@ const CELL = new RegExp(String.raw`(?:^|\s)(${SETS}${AMOUNT}|${STEPS})(?=\s|$|[,
  * sets × reps that looks like a heading ("Monday – Upper", "Day 2:") starts a day.
  * Lines it can't place keep their words, so the questions screen can show them.
  */
+const SUPERSET_LINE = /^(super\s?-?set|circuit|giant\s?set|tri-?set)\b\s*([A-H](?![a-z]))?\s*[:\-–]?\s*(.*)$/i;
+const LETTERS = 'ABCDEFGH';
+
+/** One exercise line → [name, cell, notes] or null when it has no sets × reps. */
+function readExerciseLine(line) {
+  const m = line.match(CELL);
+  if (!m) return null;
+  const at = m.index + m[0].indexOf(m[1]);
+  const name = line.slice(0, at).replace(/[\s:–—-]+$/, '').trim();
+  const rest = line.slice(at + m[1].length).replace(/^[\s,;|·–—-]+/, '').trim();
+  return [name || line, m[1].trim(), rest || null];
+}
+
+/**
+ * Typed or pasted text → rows in the template layout, read on the phone.
+ * One exercise per line: "Bench press 3x8-10 rest 2 min". A line with no
+ * sets × reps that looks like a heading ("Monday – Upper", "Day 2:") starts a day.
+ * Supersets: "Superset:" (or "Circuit:") on its own line groups the exercises under it
+ * until a blank line; "Curl 3x10 + Pushdown 3x12" on one line is a superset too;
+ * "A1. Curl" / "A2. Pushdown" also works.
+ * Lines it can't place keep their words, so the questions screen can show them.
+ */
 export function rowsFromText(text) {
   const rows = [['Exercise', 'Sets × reps', 'Notes']];
+  let used = new Set(); // superset letters used in the current day
+  let remap = new Map(); // a typed "A1." letter → the letter it gets, if A was already taken
+  let group = null; // { letter, n } while inside a "Superset:" block
+  const newDay = () => { used = new Set(); remap = new Map(); group = null; };
+  const nextLetter = () => [...LETTERS].find((l) => !used.has(l)) ?? null;
+  const startGroup = (wanted = null) => {
+    const letter = wanted && !used.has(wanted) ? wanted : nextLetter();
+    if (!letter) return null;
+    used.add(letter);
+    return { letter, n: 0 };
+  };
+  const pushExercise = (cells, g) => {
+    const [name, cell, notes] = cells;
+    if (g) { g.n += 1; rows.push([`${g.letter}${g.n}. ${name}`, cell, notes, 'exercise']); } else rows.push([name, cell, notes, 'exercise']);
+  };
+
   for (const raw of String(text ?? '').split(/\r?\n/)) {
     const line = raw.replace(/^[\s•*\-–·]+|\s+$/g, '').replace(/^\d+[.)]\s+/, '');
-    if (!line) continue;
+    if (!line) { group = null; continue; } // a blank line ends a superset block
+
+    const ss = line.match(SUPERSET_LINE);
+    if (ss) {
+      group = startGroup(ss[2] ? ss[2].toUpperCase() : null);
+      const restOfLine = ss[3].trim();
+      if (restOfLine) {
+        // "Superset: Curl 3x10 + Pushdown 3x12" (or with / between them) on one line.
+        for (const part of restOfLine.split(/\s+[+/&]\s+|\s*,\s+(?=[A-Za-z])/)) {
+          const cells = readExerciseLine(part.trim());
+          if (cells) pushExercise(cells, group);
+          else if (part.trim()) pushExercise([part.trim(), null, null], group);
+        }
+        group = null;
+      }
+      continue;
+    }
+
     const headingish = /:$/.test(line) || /^#+\s/.test(line) || (DAY_WORDS.test(line) && !CELL.test(line));
     if (headingish) {
       rows.push([line.replace(/^#+\s*/, '').replace(/:$/, '').trim(), null, null]);
+      newDay();
       continue;
     }
-    const m = line.match(CELL);
-    if (!m) {
+
+    let line2 = line;
+    const explicit = line.match(/^([A-Ha-h])(\d)\s*[.):\-–]?\s+/);
+    if (explicit) {
+      const typed = explicit[1].toUpperCase();
+      if (!remap.has(typed)) {
+        const letter = used.has(typed) ? nextLetter() : typed;
+        if (letter) used.add(letter);
+        remap.set(typed, letter ?? typed);
+      }
+      line2 = `${remap.get(typed)}${explicit[2]}. ${line.slice(explicit[0].length)}`;
+    }
+
+    // "Curl 3x10 + Pushdown 3x12": two or more exercises joined with + make a superset.
+    const joined = explicit ? [line2] : line.split(/\s+\+\s+/);
+    if (joined.length > 1 && joined.every((p) => readExerciseLine(p))) {
+      const g = startGroup();
+      for (const p of joined) pushExercise(readExerciseLine(p), g);
+      continue;
+    }
+
+    const cells = readExerciseLine(line2);
+    if (!cells) {
       // No sets × reps: an exercise we know (asked about later), otherwise a day heading.
-      rows.push(matchExercise(line) ? [line, null, null, 'exercise'] : [line, null, null]);
+      if (explicit || matchExercise(line) || group) pushExercise([line2, null, null], explicit ? null : group);
+      else { rows.push([line, null, null]); newDay(); }
       continue;
     }
-    const at = m.index + m[0].indexOf(m[1]);
-    const name = line.slice(0, at).replace(/[\s:–—-]+$/, '').trim();
-    const rest = line.slice(at + m[1].length).replace(/^[\s,;|·–—-]+/, '').trim();
-    rows.push([name || line, m[1].trim(), rest || null, 'exercise']);
+    pushExercise(cells, explicit ? null : group);
   }
   return rows;
 }
@@ -193,3 +268,25 @@ export function rowsFromAi(result) {
   return rows;
 }
 
+
+/**
+ * Things worth a second look that don't stop saving: a superset letter on only one
+ * exercise, or on exercises that aren't next to each other.
+ */
+export function draftWarnings(draft) {
+  const out = [];
+  for (const [i, d] of (draft.days ?? []).entries()) {
+    const dayName = d.name || `Day ${i + 1}`;
+    const seen = new Map();
+    d.exercises.forEach((e, idx) => {
+      if (!e.group) return;
+      if (!seen.has(e.group)) seen.set(e.group, []);
+      seen.get(e.group).push(idx);
+    });
+    for (const [letter, idxs] of seen) {
+      if (idxs.length === 1) out.push(`${dayName}: superset ${letter} has only one exercise. Give another exercise the letter ${letter}, or set it to None.`);
+      else if (idxs.some((x, k) => k > 0 && x !== idxs[k - 1] + 1)) out.push(`${dayName}: the superset ${letter} exercises aren't next to each other. Move them together so they're done back to back.`);
+    }
+  }
+  return out;
+}

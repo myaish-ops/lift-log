@@ -263,7 +263,9 @@ a:hover { color: #a6eec4; }
 
 /* ---------- Stage 3: messages, supersets, sheets, forms ---------- */
 .set-msg.aim { color: var(--text-hint); }
-.superset { display: flex; flex-direction: column; gap: var(--space-3); padding-left: 12px; border-left: 2px solid var(--line-strong); }
+.superset { display: flex; flex-direction: column; gap: var(--space-3); padding-left: 8px; border-left: 2px solid var(--line-strong); }
+.superset .card.exercise { padding-left: 14px; padding-right: 14px; }
+.superset .action { font-size: 11.5px; white-space: nowrap; }
 .superset-label { color: var(--text-muted); }
 body.no-scroll { overflow: hidden; }
 .sheet-backdrop {

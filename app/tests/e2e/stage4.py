@@ -230,6 +230,8 @@ def main():
             b.goto(f'{URL}/#/today')
             b.get_by_role('button', name='Start workout').click()
             b.get_by_role('button', name='Finish').click()
+            expect(b.get_by_text('No sets are ticked yet.')).to_be_visible()  # asks before saving an empty workout
+            b.get_by_role('button', name='Finish anyway').click()
             expect(b.get_by_text('Workout complete')).to_be_visible()
             ctx_b.set_offline(True)
             b.goto(f'{URL}/#/account')

@@ -12,7 +12,12 @@ const DAILY_LIMIT = 10;
 const MAX_TEXT = 20_000;
 const MAX_IMAGE_B64 = 6_000_000; // about 4.5 MB of JPEG
 const PROVIDER = Deno.env.get('AI_PROVIDER') ?? 'gemini';
-const GEMINI_MODELS = (Deno.env.get('GEMINI_MODELS') ?? 'gemini-3.8-flash,gemini-3.5-flash-lite').split(',').map((s) => s.trim());
+// Fastest good reader first; the next one only if the first is busy or too slow.
+// Each entry: model and its lowest useful thinking level (3.8 Flash has no "minimal").
+const GEMINI_MODELS = [
+  { model: Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash', thinking: 'low', timeoutMs: 45_000 },
+  { model: 'gemini-3.6-flash', thinking: 'minimal', timeoutMs: 40_000 },
+];
 const CLAUDE_MODEL = Deno.env.get('READ_PLAN_MODEL') ?? 'claude-sonnet-5-5';
 const ALLOWED_ORIGINS = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://lift-log-v2.netlify.app,http://localhost:5173,http://localhost:4173')
   .split(',').map((s) => s.trim());
@@ -94,14 +99,12 @@ const PLAN_SCHEMA = {
     plan_name: { type: 'string' },
     days: {
       type: 'array',
-      maxItems: 14,
       items: {
         type: 'object',
         properties: {
           name: { type: 'string' },
           exercises: {
             type: 'array',
-            maxItems: 30,
             items: {
               type: 'object',
               properties: {
@@ -117,10 +120,11 @@ const PLAN_SCHEMA = {
         required: ['name', 'exercises'],
       },
     },
-    questions: { type: 'array', maxItems: 8, items: { type: 'string' } },
+    questions: { type: 'array', items: { type: 'string' } },
   },
   required: ['plan_name', 'days', 'questions'],
 };
+// (No maxItems here: Gemini rejects nested length limits as "too many states". clean() trims instead.)
 
 class AiBusy extends Error {}
 
@@ -130,39 +134,57 @@ function parseJsonText(text: string) {
   return JSON.parse(t);
 }
 
+class AiSlow extends Error {}
+
+// Which request settings Gemini accepted last time, so a warm function skips ones it rejects.
+let geminiConfigIndex = 0;
+
 async function readWithGemini(apiKey: string, image: string, userText: string) {
   const parts: unknown[] = [];
   if (image) parts.push({ inlineData: { mimeType: 'image/jpeg', data: image } });
-  parts.push({ text: `${userText}\n\nAnswer with JSON only, in the save_plan shape: {"plan_name", "days": [{"name", "exercises": [{"name", "sets_reps", "notes", "superset"}]}], "questions": []}.` });
-  // Structured output settings have changed names over time: try the current one, then older ones.
-  const configs = [
-    { responseFormat: { text: { mimeType: 'application/json', schema: PLAN_SCHEMA } } },
-    { responseMimeType: 'application/json', responseJsonSchema: PLAN_SCHEMA },
+  parts.push({ text: userText });
+  // From most to least helpful. A setting Gemini doesn't know returns 400, and the next one is tried.
+  const configsFor = (thinking: string) => [
+    { responseMimeType: 'application/json', responseJsonSchema: PLAN_SCHEMA, thinkingConfig: { thinkingLevel: thinking }, mediaResolution: 'MEDIA_RESOLUTION_MEDIUM' },
+    { responseMimeType: 'application/json', responseJsonSchema: PLAN_SCHEMA, thinkingConfig: { thinkingLevel: thinking } },
+    { responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: thinking } },
     { responseMimeType: 'application/json' },
   ];
   let busy = false;
-  for (const model of GEMINI_MODELS) {
-    for (const generationConfig of configs) {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: 'user', parts }],
-          generationConfig: { ...generationConfig, temperature: 0.1, maxOutputTokens: 8192 },
-        }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      if (res.status === 400) { console.error('gemini 400', model, (await res.text()).slice(0, 300)); continue; } // try the next settings
-      if (res.status === 429 || res.status === 503) { busy = true; break; } // this model is busy: try the next model
-      if (res.status === 404) break; // model not available: try the next model
+  let slow = false;
+  for (const { model, thinking, timeoutMs } of GEMINI_MODELS) {
+    const configs = configsFor(thinking);
+    for (let i = geminiConfigIndex; i < configs.length; i += 1) {
+      const started = Date.now();
+      let res: Response;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: 'POST',
+          headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM }] },
+            contents: [{ role: 'user', parts }],
+            generationConfig: { ...configs[i], temperature: 0.1, maxOutputTokens: 8192 },
+          }),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (e) {
+        if ((e as Error)?.name === 'TimeoutError') { console.error('gemini slow', model, Date.now() - started, 'ms'); slow = true; break; }
+        throw e;
+      }
+      if (res.status === 400) { console.error('gemini 400', model, i, (await res.text()).slice(0, 240)); continue; }
+      if (res.status === 429 || res.status >= 500) { console.error('gemini busy', model, res.status); busy = true; break; }
+      if (res.status === 404) { console.error('gemini no model', model); break; }
       if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      geminiConfigIndex = i;
       const out = await res.json();
-      const text = (out.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('');
+      const text = (out.candidates?.[0]?.content?.parts ?? []).filter((p: any) => !p.thought).map((p: any) => p.text ?? '').join('');
+      console.log('gemini ok', model, 'config', i, Date.now() - started, 'ms', 'tokens', JSON.stringify(out.usageMetadata ?? {}));
       if (!text) throw new Error(`Gemini gave no text (${out.candidates?.[0]?.finishReason ?? 'no candidate'})`);
       return parseJsonText(text);
     }
   }
+  if (slow) throw new AiSlow('Gemini took too long');
   if (busy) throw new AiBusy('All Gemini models are busy or over the free limit');
   throw new Error('No Gemini model accepted the request');
 }
@@ -258,7 +280,8 @@ Deno.serve(async (req) => {
   if (useError) return json({ error: 'AI reading is not set up on the server yet.' }, 500, origin);
   if (used === -1) return json({ error: `You've used today's ${DAILY_LIMIT} AI reads. Try again tomorrow, or type the plan in.` }, 429, origin);
 
-  const userText = text ? `The plan as typed:\n<plan>\n${text}\n</plan>` : 'Read the plan in this photo.';
+  const shape = 'Answer with JSON only: {"plan_name", "days": [{"name", "exercises": [{"name", "sets_reps", "notes", "superset"}]}], "questions": []}.';
+  const userText = (text ? `The plan as typed:\n<plan>\n${text}\n</plan>` : 'Read the plan in this photo.') + `\n\n${shape}`;
   try {
     const raw = PROVIDER === 'anthropic' ? await readWithClaude(apiKey, image, userText) : await readWithGemini(apiKey, image, userText);
     return json({ ...clean(raw), remaining: Math.max(0, DAILY_LIMIT - used) }, 200, origin);
@@ -266,6 +289,7 @@ Deno.serve(async (req) => {
     console.error('read-plan failed', String(e));
     await admin.rpc('refund_ai_read', { p_user: user.id });
     if (e instanceof AiBusy) return json({ error: 'The free AI reader is busy right now. Try again in a few minutes, or type the plan in.' }, 503, origin);
+    if (e instanceof AiSlow) return json({ error: 'Reading took too long. Try a closer, straighter photo, or paste the text instead.' }, 504, origin);
     return json({ error: 'The AI reader had a problem. Try again in a moment.' }, 502, origin);
   }
 });

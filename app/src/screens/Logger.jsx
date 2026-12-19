@@ -27,6 +27,7 @@ export function Logger({ id }) {
     return out;
   }, [id]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
 
   if (session === undefined || lastTimes === undefined) return <main class="screen" aria-busy="true" />;
   if (session === null) {
@@ -43,6 +44,7 @@ export function Logger({ id }) {
   const editingPast = session.status === 'completed';
 
   const finish = async () => {
+    if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); window.scrollTo(0, 0); return; }
     if (!editingPast) await finishSession(id);
     go('summary', id);
   };
@@ -59,6 +61,17 @@ export function Logger({ id }) {
         </div>
         <button class="btn-light" onClick={finish}>{editingPast ? 'Done' : 'Finish'}</button>
       </header>
+
+      {confirmEmpty && (
+        <section class="card card-warn stack-3" role="alert">
+          <div class="body">No sets are ticked yet. Finish anyway, or discard this workout?</div>
+          <div class="row-gap-8">
+            <button class="btn-secondary grow" onClick={() => setConfirmEmpty(false)}>Keep logging</button>
+            <button class="btn-secondary grow" onClick={finish}>Finish anyway</button>
+          </div>
+          <button class="btn-ghost" onClick={async () => { await discardSession(id); go('today'); }}>Discard workout</button>
+        </section>
+      )}
 
       {!editingPast && <RestTimer />}
 
