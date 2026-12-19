@@ -74,3 +74,24 @@ test('the shipped Excel template: blank sheet asks for exercises, example sheet 
   assert.deepEqual(example.issues, []);
   assert.deepEqual(example.days.map((d) => [d.name, d.exercises.length]), [['Upper body', 5], ['Lower body', 4]]);
 });
+
+test('minutes are read as a time target in seconds', () => {
+  assert.deepEqual(parseSetsReps('1x15-20 min'), { sets: 1, target: { kind: 'time', min: 900, max: 1200 } });
+  assert.deepEqual(parseSetsReps('2 x 1 minute'), { sets: 2, target: { kind: 'time', min: 60, max: 60 } });
+});
+
+test('a real plan: the 2027 programme reads with no questions', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const rows = JSON.parse(await readFile(new URL('../fixtures/plan-2027.json', import.meta.url), 'utf8'));
+  const { days, issues } = readPlanRows(rows);
+  assert.deepEqual(issues, []);
+  assert.deepEqual(days.map((d) => d.exercises.length), [9, 8, 9, 10, 9]);
+  const all = days.flatMap((d) => d.exercises);
+  assert.equal(all.length, 45);
+  assert.ok(all.every((e) => e.sets >= 1 && e.target && e.target.kind !== 'text'));
+  const walk = all.find((e) => e.name === 'Incline treadmill walk');
+  assert.deepEqual(walk.target, { kind: 'time', min: 900, max: 1200 });
+  const squat = days[1].exercises[0];
+  assert.equal(squat.name, 'Barbell squat');
+  assert.match(squat.notes, /^Pyramid 10→8→8→6/);
+});

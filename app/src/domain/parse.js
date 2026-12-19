@@ -28,7 +28,8 @@ function range(text) {
 
 /**
  * A target as written in a plan: '10', '8-10', '8–10', 'AMRAP',
- * '10 each leg', '30-40 m', '45 s'. Anything else is kept as free text.
+ * '10 each leg', '30-40 m', '45 s', '15-20 min'. Anything else is kept as free text.
+ * Time targets are always in seconds.
  * @param {unknown} input
  * @returns {{kind:'reps',min:number,max:number,perSide:boolean}
  *   | {kind:'amrap'}
@@ -62,6 +63,12 @@ export function parseTarget(input) {
   if (time) {
     const r = range(time[1]);
     if (r) return { kind: 'time', ...r };
+  }
+
+  const minutes = s.match(/^(.+?)\s*(min|mins|minute|minutes)$/);
+  if (minutes) {
+    const r = range(minutes[1]);
+    if (r) return { kind: 'time', min: r.min * 60, max: r.max * 60 };
   }
 
   const reps = s.match(/^(.+?)\s*(?:reps?)?$/);
