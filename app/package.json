@@ -1,0 +1,13 @@
+{
+  "name": "lift-log",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "description": "Lift Log v2 — your training, measured over time.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test:unit": "node --test \"tests/unit/*.test.js\""
+  }
+}

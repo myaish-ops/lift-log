@@ -1,0 +1,78 @@
+// Reads a plan written as rows, the layout of the Excel template:
+//
+//   Exercise            | Sets × reps   | Notes
+//   Upper body          |               |          ← a row with only a name is a day
+//   Incline DB press    | 3x8-10        | low incline
+//   Pull-ups            | 3 x AMRAP     |
+//
+// Rows above the header row (the one whose first cell says "Exercise") are ignored.
+// Nothing is guessed: anything unclear comes back as a question for the user.
+
+import { parseSetsReps } from './parse.js';
+
+const text = (v) => (v === null || v === undefined ? '' : String(v).trim().replace(/\s+/g, ' '));
+const MAX_NAME = 80;
+const MAX_NOTE = 280;
+
+/**
+ * @param {unknown[][]} rows cell values, first three columns used
+ * @returns {{
+ *   days: {name:string, exercises:{row:number, name:string, sets:number|null, target:object|null, notes:string}[]}[],
+ *   issues: {row:number, level:'error'|'question', message:string}[] }}
+ *   row numbers are 1-based, as Excel shows them
+ */
+export function readPlanRows(rows) {
+  const issues = [];
+  const days = [];
+  let current = null;
+
+  const headerIndex = rows.findIndex((r) => /^exercises?$/i.test(text(r?.[0])));
+  const start = headerIndex >= 0 ? headerIndex + 1 : 0;
+
+  for (let i = start; i < rows.length; i += 1) {
+    const rowNo = i + 1;
+    const [a, b, c] = [0, 1, 2].map((k) => text(rows[i]?.[k]));
+    if (!a && !b && !c) continue;
+
+    if (a && !b && !c) {
+      current = { name: a.slice(0, MAX_NAME), exercises: [] };
+      days.push(current);
+      continue;
+    }
+
+    if (!a) {
+      issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: there are sets or notes but no exercise name.` });
+      continue;
+    }
+
+    if (!current) {
+      current = { name: 'Day 1', exercises: [] };
+      days.push(current);
+      issues.push({ row: rowNo, level: 'question', message: 'Your first exercises have no day name above them. What should this day be called?' });
+    }
+
+    if (a.length > MAX_NAME) issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: the exercise name is longer than ${MAX_NAME} characters.` });
+    if (c.length > MAX_NOTE) issues.push({ row: rowNo, level: 'error', message: `Row ${rowNo}: the note is longer than ${MAX_NOTE} characters.` });
+
+    const parsed = b ? parseSetsReps(b) : null;
+    const exercise = {
+      row: rowNo,
+      name: a.slice(0, MAX_NAME),
+      sets: parsed?.sets ?? null,
+      target: parsed?.target ?? null,
+      notes: c.slice(0, MAX_NOTE),
+    };
+    if (!b) {
+      issues.push({ row: rowNo, level: 'question', message: `How many sets and reps for ${exercise.name}?` });
+    } else if (exercise.sets === null) {
+      issues.push({ row: rowNo, level: 'question', message: `How many sets of ${exercise.name}? ("${b}" has no set count.)` });
+    } else if (exercise.target?.kind === 'text') {
+      issues.push({ row: rowNo, level: 'question', message: `What's the target for ${exercise.name}? ("${b}" isn't reps, time or distance.)` });
+    }
+    current.exercises.push(exercise);
+  }
+
+  const kept = days.filter((d) => d.exercises.length > 0);
+  if (kept.length === 0) issues.push({ row: 0, level: 'error', message: 'No exercises found. Add a day name, then its exercises underneath.' });
+  return { days: kept, issues };
+}
