@@ -483,7 +483,7 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 
 /* ---------- Motion (all of it is off with Reduce Motion) ---------- */
 .rest-ring { position: relative; width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--text-muted); }
-.rest-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.rest-ring svg.ring { position: absolute; inset: 0; transform: rotate(-90deg); }
 .rest-ring-track { fill: none; stroke: var(--line); stroke-width: 4; }
 .rest-ring-fill { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 100; transition: stroke-dashoffset 0.25s linear; }
 .rest-over .rest-ring { color: var(--accent); }
@@ -548,3 +548,18 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 .plate.p2_5 { height: 14px; width: 4px; background: #9aa39e; }
 .plate.p1_25 { height: 11px; width: 4px; background: #6f7873; }
 .field-error { color: var(--drop); font-size: 13px; margin: 0; }
+
+/* History: month headings and the exercise filter */
+.month { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.filter-row { align-items: center; }
+.filter-btn { flex: 1; }
+.filter-chip { flex: 0 1 auto; min-height: 40px; max-width: calc(100% - 52px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 16px; border-radius: 999px; border: 1px solid var(--text); background: var(--text); color: var(--bg); font: inherit; font-weight: 700; font-size: 14px; }
+.text-link { display: inline-flex; align-items: center; min-height: 40px; font-weight: 600; white-space: nowrap; }
+
+/* "Same as…" choices fill the card. */
+.list[role="list"] > .choice { width: 100%; }
+/* Small phones: side-by-side buttons keep their words on one line. */
+@media (max-width: 360px) {
+  .row-gap-8 > .btn-primary, .row-gap-8 > .btn-secondary { font-size: 15px; padding-left: 10px; padding-right: 10px; gap: 6px; min-width: 0; }
+}
+.btn-primary > svg, .btn-secondary > svg, .btn-light > svg, .btn-ghost > svg { flex: none; }

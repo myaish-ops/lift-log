@@ -284,7 +284,7 @@ export function ExerciseProgress({ id }) {
         {tr.points.length > 0 && (
           <button class="btn-secondary" onClick={async () => {
             const best = tr.lowerIsBetter ? Math.min(...tr.points.map((p) => p.value)) : Math.max(...tr.points.map((p) => p.value));
-            const card = await drawLiftCard({ name: lift.name, title: tr.title, unit: tr.unit, points: tr.points, best: `${round1(best)} ${tr.unit}` });
+            const card = await drawLiftCard({ name: lift.name, title: tr.title, unit: tr.unit, points: tr.points, best: `${round1(best)} ${tr.unit}`, lowerIsBetter: tr.lowerIsBetter });
             await shareCard(card, `Lift Log ${lift.name} progress.png`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' '));
           }}><Icon name="upload" size={16} />Share progress</button>
         )}
@@ -310,7 +310,10 @@ export function ExerciseProgress({ id }) {
       )}
 
       <section class="stack-4" aria-labelledby="recent-h">
-        <h2 class="h2" id="recent-h">Recent workouts</h2>
+        <div class="row-between">
+          <h2 class="h2" id="recent-h">Recent workouts</h2>
+          {lift.workouts > 8 && <a class="text-link small" href={href('history', encodeURIComponent(key))}>See all {lift.workouts}</a>}
+        </div>
         <div class="card list">
           {recent.map((e) => (
             <a key={e.sessionId} class="list-row row-between link-row" href={href('session', e.sessionId)}>

@@ -31,7 +31,7 @@ export function App() {
   if (name === 'log' && param) screen = <Logger id={param} />;
   else if (name === 'summary' && param) screen = <Summary id={param} mode="summary" />;
   else if (name === 'session' && param) screen = <Summary id={param} mode="view" />;
-  else if (name === 'history') screen = <History />;
+  else if (name === 'history') screen = <History filter={param ? decodeURIComponent(param) : null} />;
   else if (name === 'plans') screen = <Plans />;
   else if (name === 'plan' && param) screen = <PlanView id={param} />;
   else if (name === 'edit' && param) screen = <PlanEditor id={param} />;

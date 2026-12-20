@@ -80,6 +80,27 @@ with sync_playwright() as p:
     check(pg.locator('.tile', has_text='Best estimated max').locator('.tile-num').count() == 1, 'records show best estimated max')
     check(pg.locator('main a[href^="#/session/"]').count() == 8, 'recent workouts list the last 8')
 
+    # History filtered by exercise
+    pg.get_by_role('link', name=re.compile('See all \\d+')).click()
+    pg.wait_for_function("() => location.hash.startsWith('#/history/')")
+    expect(pg.get_by_role('button', name=re.compile('Showing Barbell bench press'))).to_be_visible()
+    check(pg.locator('main a[href^="#/session/"]').count() == bench_sessions, f'History filtered to the {bench_sessions} bench workouts (from the exercise page)')
+    first_row = pg.locator('main a[href^="#/session/"]').first.inner_text()
+    check(' kg × ' in first_row, f'filtered rows show that exercise\'s sets ({first_row.splitlines()[-1]})')
+    check(pg.locator('h2.month').count() >= 3, 'workouts grouped by month')
+    pg.get_by_role('link', name='Show all workouts').click()
+    expect(pg.get_by_role('button', name='Filter by exercise')).to_be_visible()
+    check(pg.locator('main a[href^="#/session/"]').count() == len(T['sessions']), 'clearing the filter shows every workout')
+    pg.get_by_role('button', name='Filter by exercise').click()
+    dlg = pg.get_by_role('dialog', name='Filter by exercise')
+    dlg.get_by_role('searchbox').fill('plank')
+    check(dlg.locator('.choice').count() == 1, 'filter search finds Plank')
+    dlg.locator('.choice').first.click()
+    plank_sessions = sum(1 for e in T['sessionExercises'] if e['name'] == 'Plank')
+    expect(pg.get_by_role('button', name=re.compile('Showing Plank'))).to_be_visible()
+    check(pg.locator('main a[href^="#/session/"]').count() == plank_sessions, f'History filtered to {plank_sessions} Plank workouts')
+    check(' s' in pg.locator('main a[href^="#/session/"]').first.inner_text(), 'Plank rows show hold times')
+
     # "Same as…": Chest fly is Cable fly
     pg.goto(U + '/#/progress')
     pg.get_by_role('link', name=re.compile('^Chest fly')).click()

@@ -162,7 +162,7 @@ function ShareWorkout({ session, rows, records, sets, mins }) {
         sets,
         volumeKg,
         minutes: mins,
-        lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex) })),
+        lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex), loads: r.counted.map((x) => (r.ex.kind === 'time' ? x.durationS : r.ex.kind === 'distance' ? x.distanceM : (x.loadKg || 1) * x.reps)) })),
         records: records.map((r) => ({ name: r.name, label: RECORD_NAMES[r.type].toLowerCase(), value: recordValue(r, r.value) })),
       });
       await shareCard(card, fileName(`Lift Log ${session.localDate} ${session.dayName}`));

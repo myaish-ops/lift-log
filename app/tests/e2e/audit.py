@@ -39,6 +39,12 @@ PROBE = r"""() => {
     const s = getComputedStyle(e);
     if ((s.overflow === 'hidden' || s.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1) out.clipped.push(desc(e));
   }
+  // Icons squashed by a tight row.
+  for (const e of document.querySelectorAll('#app button svg, #app a svg')) {
+    if (!vis(e) || e.closest('.body-map, .rest-ring, .plate-stack')) continue;
+    const w = e.getBoundingClientRect().width, want = Number(e.getAttribute('width')) || 0;
+    if (want && w < want - 1) out.clipped.push(desc(e.parentElement) + ` icon ${Math.round(w)}px of ${want}px`);
+  }
   // Text spilling out of its button (runs into the next one).
   for (const e of document.querySelectorAll('#app button, #app a.btn-primary, #app a.btn-secondary')) {
     if (!vis(e)) continue;
@@ -94,6 +100,9 @@ with sync_playwright() as p:
         card.get_by_label('Set 2 reps').fill('9')
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
         pg.goto(U + '/#/history'); audit('history')
+        pg.get_by_role('button', name='Filter by exercise').click(); audit('history-filter-sheet')
+        pg.get_by_role('dialog').locator('.choice').first.click(); audit('history-filtered')
+        pg.goto(U + '/#/history')
         pg.locator('main a[href^="#/session/"]').nth(1).click(); audit('session')
         pg.goto(U + '/#/progress'); audit('progress')
         pg.get_by_role('tab', name='Last week').click(); audit('progress-last-week')

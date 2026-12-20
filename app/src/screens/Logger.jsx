@@ -182,7 +182,7 @@ function RestTimer() {
   return (
     <section class={`card rest${over ? ' rest-over' : ''}`} role="timer" aria-live={over ? 'assertive' : 'off'} aria-label={over ? 'Rest over' : `Rest, ${mmss} left`}>
       <div class="rest-ring" aria-hidden="true">
-        <svg viewBox="0 0 48 48" width="48" height="48">
+        <svg class="ring" viewBox="0 0 48 48" width="48" height="48">
           <circle class="rest-ring-track" cx="24" cy="24" r="20" />
           <circle class="rest-ring-fill" cx="24" cy="24" r="20" pathLength="100" style={{ strokeDashoffset: `${over ? 0 : pct}` }} />
         </svg>
