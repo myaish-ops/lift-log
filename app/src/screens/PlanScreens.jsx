@@ -207,7 +207,7 @@ export function PlanEditor({ id }) {
     (async () => {
       const saved = await getMeta(draftKey(id));
       // A draft just handed over by an import is new; one left from before is "resumed".
-      if (saved) { if (alive) setState(withUids({ ...saved, resumed: !saved.fresh, fresh: false })); return; }
+      if (saved) { if (alive) setState(withUids({ ...saved, resumed: !saved.fresh, fresh: false, dirty: true })); return; }
       if (isNew) { if (alive) setState(withUids({ draft: { name: '', days: [{ name: 'Day 1', exercises: [] }] }, issues: [], source: 'editor' })); return; }
       const plan = await loadPlan(id);
       if (alive) setState(plan ? withUids({ draft: planToDraft(plan), issues: [], source: 'editor' }) : { missing: true });
@@ -215,9 +215,10 @@ export function PlanEditor({ id }) {
     return () => { alive = false; };
   }, [id]);
 
-  // Keep the work-in-progress on the device as it changes.
+  // Keep the work-in-progress on the device as it changes. Only once something has been changed:
+  // just opening the editor and leaving shouldn't come back as "unsaved changes from earlier".
   useEffect(() => {
-    if (!state || state.missing) return undefined;
+    if (!state || state.missing || !state.dirty) return undefined;
     const { resumed, ...keep } = state;
     const t = setTimeout(() => setMeta(draftKey(id), keep), 400);
     return () => clearTimeout(t);
@@ -245,7 +246,7 @@ export function PlanEditor({ id }) {
   const update = (fn) => setState((s) => {
     const next = structuredClone(s.draft);
     fn(next);
-    return { ...s, draft: next };
+    return { ...s, draft: next, dirty: true };
   });
   const back = isNew ? href('plans') : href('plan', id);
 

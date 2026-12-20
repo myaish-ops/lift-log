@@ -142,6 +142,18 @@ with sync_playwright() as p:
     check(not errs, f'no console errors {errs}')
     ctx.close()
 
+    # Opening the editor and leaving without changes doesn't leave an "unsaved changes" note behind.
+    ctx3 = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+    p3 = ctx3.new_page(); p3.set_default_timeout(8000)
+    p3.goto(U + '/#/edit/new'); expect(p3.get_by_role('button', name='Save plan')).to_be_visible(); p3.wait_for_timeout(700)
+    p3.goto(U + '/#/plans'); p3.goto(U + '/#/edit/new'); expect(p3.get_by_role('button', name='Save plan')).to_be_visible(); p3.wait_for_timeout(300)
+    check(p3.get_by_text('unsaved changes from earlier').count() == 0, 'opening a blank plan and leaving leaves no "unsaved changes" note')
+    p3.get_by_role('textbox', name='Plan name').fill('Half done'); p3.wait_for_timeout(700)
+    p3.goto(U + '/#/plans'); p3.goto(U + '/#/edit/new')
+    expect(p3.get_by_text('unsaved changes from earlier')).to_be_visible()
+    check(p3.get_by_role('textbox', name='Plan name').input_value() == 'Half done', 'a half-typed plan is kept and offered to continue')
+    ctx3.close()
+
     # ---------- template download, with the offline worker in charge ----------
     ctx = b.new_context(viewport={'width': 1200, 'height': 800}, accept_downloads=True)
     pg = ctx.new_page(); pg.set_default_timeout(15000)
