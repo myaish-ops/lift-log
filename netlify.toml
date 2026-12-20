@@ -1,5 +1,5 @@
 # Netlify builds Lift Log v2 from the app/ folder.
-# The current app (index.html at the repo root) is served by GitHub Pages and is not affected.
+# The old GitHub Pages address (main branch) now forwards here; the old app is kept on the v1-final branch.
 [build]
   base = "app"
   command = "npm ci && npm test && npm run build"
