@@ -21,7 +21,7 @@ export function Logger({ id }) {
     const ses = await db.sessionExercises.where('sessionId').equals(id).toArray();
     const out = {};
     for (const se of ses) {
-      const history = (await exposuresFor(se.exerciseKey, { excludeSessionId: id })).filter(isComparable);
+      const history = (await exposuresFor(se, { excludeSessionId: id })).filter(isComparable);
       out[se.id] = history.at(-1) ?? null;
     }
     return out;

@@ -145,7 +145,7 @@ function ToBeat({ day }) {
   const hints = useLive(async () => {
     const out = [];
     for (const ex of day.exercises) {
-      const history = (await exposuresFor(ex.exerciseKey)).filter(isComparable);
+      const history = (await exposuresFor(ex)).filter(isComparable);
       const last = history.at(-1);
       if (!last) continue;
       const hint = whatToBeat(last, ex.target, { kind: ex.kind });

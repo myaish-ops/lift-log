@@ -1,7 +1,7 @@
 // The on-device database (IndexedDB via Dexie). Everything is saved here first,
 // so logging works with no signal. Cloud sync arrives in Stage 4.
 import Dexie from 'dexie';
-import { matchExercise } from './library.js';
+import { matchExercise, historyKey } from './library.js';
 import { setPlan } from '../domain/pyramid.js';
 
 export const db = new Dexie('liftlog');
@@ -38,6 +38,22 @@ db.version(2).stores({
 // Stage 4: what was last synced for each record (a fingerprint), so only changes are sent.
 db.version(3).stores({
   syncState: 'key',
+});
+
+// Dec 2026: history follows the lift, not the exact name typed ("Bench Press" in one plan and
+// "Barbell bench press" in the next share one history; so do "Push-ups" and "pushups").
+db.version(4).stores({
+  sessionExercises: 'id, sessionId, exerciseKey, historyKey',
+}).upgrade(async (tx) => {
+  await tx.table('sessionExercises').toCollection().modify((row) => { row.historyKey = historyKey(row); });
+});
+
+// Every write keeps the key right, including workouts that arrive from another phone.
+db.sessionExercises.hook('creating', (_pk, obj) => { obj.historyKey = historyKey(obj); });
+db.sessionExercises.hook('updating', (mods, _pk, obj) => {
+  if (!('name' in mods) && !('libKey' in mods) && obj.historyKey) return undefined;
+  const key = historyKey({ ...obj, ...mods });
+  return key === obj.historyKey ? undefined : { historyKey: key };
 });
 
 export function newId() {

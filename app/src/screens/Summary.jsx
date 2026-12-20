@@ -24,7 +24,7 @@ export function Summary({ id, mode = 'summary' }) {
     if (!session) return null;
     const rows = [];
     for (const ex of session.exercises) {
-      const history = await exposuresFor(ex.exerciseKey, { includeSessionId: id });
+      const history = await exposuresFor(ex, { includeSessionId: id });
       const i = history.findIndex((h) => h.sessionId === id);
       if (i < 0) continue;
       const current = history[i];

@@ -2,6 +2,7 @@
 import { db, newId, timeZone, setMeta } from './db.js';
 import { localDateOf } from '../domain/dates.js';
 import { exerciseKey } from '../domain/workout.js';
+import { historyKey } from './library.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -130,8 +131,10 @@ export async function inProgressSession() {
  * @param {string} key exercise key
  * @param {{excludeSessionId?: string, includeSessionId?: string}} [opts]
  */
-export async function exposuresFor(key, opts = {}) {
-  const rows = await db.sessionExercises.where('exerciseKey').equals(key).toArray();
+/** Past workouts of this exercise: give the exercise (or its history key). */
+export async function exposuresFor(exOrKey, opts = {}) {
+  const key = typeof exOrKey === 'string' ? exOrKey : historyKey(exOrKey);
+  const rows = await db.sessionExercises.where('historyKey').equals(key).toArray();
   const out = [];
   for (const se of rows) {
     if (se.sessionId === opts.excludeSessionId) continue;
@@ -164,7 +167,7 @@ export async function swapExercise(sessionExerciseId, exercise) {
     await db.sessionExercises.update(se.id, {
       name: exercise.name,
       exerciseKey: exerciseKey(exercise.name),
-      libKey: exercise.custom ? null : exercise.key,
+      libKey: exercise.key ?? null,
       kind: exercise.kind,
       swappedFrom: se.swappedFrom ?? se.name,
       // A pyramid belongs to the planned lift; the new one keeps the overall target.

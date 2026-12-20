@@ -10,7 +10,7 @@ import { readPlanRows } from '../domain/planRows.js';
 import { parseSetsReps } from '../domain/parse.js';
 import { stepsFromCell, formatSteps } from '../domain/pyramid.js';
 import { inferKind, formatTarget } from '../domain/workout.js';
-import { matchExercise } from './library.js';
+import { correctedName, matchExercise } from './library.js';
 
 /** Library link and logging kind for a name: the library's when known, a guess otherwise. */
 export function linkExercise(name, target, custom = []) {
@@ -24,12 +24,17 @@ export function linkExercise(name, target, custom = []) {
 /** Rows in the template layout → a draft plus anything to ask about. */
 export function draftFromRows(rows, custom = []) {
   const { days, issues } = readPlanRows(rows);
+  const fixName = (e) => {
+    const fixed = correctedName(e.name, custom);
+    if (fixed) issues.push({ row: e.row, level: 'info', name: fixed, message: `Spelling fixed: "${e.name}" is now ${fixed}. Tap to change it back.` });
+    return fixed ?? e.name;
+  };
   return {
     draft: {
       days: days.map((d) => ({
         name: d.name,
         exercises: d.exercises.map((e) => ({
-          name: e.name,
+          name: fixName(e),
           ...linkExercise(e.name, e.target, custom),
           sets: e.sets,
           target: e.target,

@@ -98,3 +98,34 @@ test('superset labels on names', () => {
   const { days } = readPlanRows([['Exercise'], ['Day 1'], ['A1. Curl', '3x10'], ['A2. Pushdown', '3x12']]);
   assert.deepEqual(days[0].exercises.map((e) => [e.name, e.group]), [['Curl', 'A'], ['Pushdown', 'A']]);
 });
+
+// Dec 2026: history follows the lift, and small spelling slips still match.
+import { historyKey, compactName } from '../../src/data/library.js';
+
+test('spelling, spacing and plurals still find the lift', () => {
+  const cases = {
+    'Benchpress': 'Barbell bench press', 'Bench pres': 'Barbell bench press', 'Benhc press': 'Barbell bench press',
+    'Romanain deadlift': 'Romanian deadlift', 'Lat pulldwon': 'Lat pulldown', 'Incline dumbell press': 'Incline dumbbell press',
+    'Push-ups': 'Push-up', 'Pushups': 'Push-up', 'Hip thurst': 'Hip thrust', 'Lateral rasie': 'Dumbbell lateral raise',
+  };
+  for (const [typed, lift] of Object.entries(cases)) assert.equal(matchExercise(typed)?.name, lift, typed);
+});
+
+test('short or far-off names are not forced onto a lift', () => {
+  assert.equal(matchExercise('Row'), null);
+  assert.equal(matchExercise('Chest fly'), null);
+  assert.equal(matchExercise('My weird move'), null);
+});
+
+test('one history for a lift however it is written', () => {
+  const k = historyKey({ name: 'Barbell bench press' });
+  for (const n of ['Bench Press', 'bench-press.', 'Benchpress', 'BENCH PRESS', 'Bench pres']) assert.equal(historyKey({ name: n }), k, n);
+  assert.equal(historyKey({ name: 'Hammies', libKey: 'lying-leg-curl' }), historyKey({ name: 'Hamstring curls' }));
+});
+
+test('your own exercises share history across spellings too', () => {
+  assert.equal(historyKey({ name: 'Landmine twist-ish' }), historyKey({ name: 'landmine twistish' }));
+  assert.equal(historyKey({ name: 'Sled pushes' }), historyKey({ name: 'Sled push' }));
+  assert.equal(compactName('Push-ups'), compactName('push up'));
+  assert.notEqual(historyKey({ name: 'Sled push' }), historyKey({ name: 'Sled pull' }));
+});

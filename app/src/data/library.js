@@ -248,7 +248,7 @@ for (const ex of LIBRARY) {
  * @param {string} name
  * @param {Array} [custom] the person's own exercises
  */
-export function matchExercise(name, custom = []) {
+function exactMatch(name, custom = []) {
   const tries = [name, String(name ?? '').replace(/\([^)]*\)/g, ' ')];
   for (const t of tries) {
     const k = normName(t);
@@ -257,7 +257,35 @@ export function matchExercise(name, custom = []) {
     if (own) return own;
     if (BY_NAME.has(k)) return BY_NAME.get(k);
   }
-  return looseMatch(name, custom);
+  return null;
+}
+
+export function matchExercise(name, custom = []) {
+  return exactMatch(name, custom) ?? looseMatch(name, custom) ?? typoMatch(name, custom);
+}
+
+/**
+ * The right spelling when a name only matched through a slip ("Incline dumbell presses" →
+ * "Incline dumbbell press"); null when it was written fine or isn't a known lift.
+ */
+export function correctedName(name, custom = []) {
+  if (exactMatch(name, custom)) return null;
+  const lib = looseMatch(name, custom) ?? typoMatch(name, custom);
+  if (!lib) return null;
+  // Only a slip of one of the lift's own names counts; "Cable face pulls" stays as written.
+  const clean = String(name ?? '').replace(/\([^)]*\)/g, ' ');
+  const typed = compactName(clean);
+  const typedRaw = compactName(clean, { plurals: false });
+  const allowed = typed.length >= 12 ? 2 : 1;
+  for (const n of [lib.name, ...(lib.aliases ?? [])]) {
+    if (compactName(n) === typed) {
+      // Only case, plural or punctuation differ: keep their wording, unless words ran together ("benchpress").
+      const ranTogether = !/[\s\-_.]/.test(clean.trim()) && /[\s-]/.test(n);
+      return ranTogether ? n.charAt(0).toUpperCase() + n.slice(1) : null;
+    }
+    if (Math.min(editDistance(typed, compactName(n), allowed), editDistance(typedRaw, compactName(n, { plurals: false }), allowed)) <= allowed) return n === lib.name ? lib.name : n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  return null;
 }
 
 // Words that don't change which lift it is.
@@ -283,6 +311,81 @@ function looseMatch(name, custom) {
   }
   // Only when the match covers most of what was typed; otherwise it's a different lift.
   return best && bestLen >= typed.size - 1 ? best : null;
+}
+
+/**
+ * The same name with spacing, hyphens, plurals and accents ironed out:
+ * "Push-ups", "Pushups", "push up" → "pushup"; "Bench Press." → "benchpress".
+ */
+export function compactName(name, { plurals = true } = {}) {
+  return String(name ?? '')
+    .toLowerCase()
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (plurals && w.length >= 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .join('');
+}
+
+/** Letters to change, add, remove or swap round to turn a into b (stops early once past max). */
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let before = [];
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur = [i];
+    let rowBest = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
+      cur[j] = v;
+      rowBest = Math.min(rowBest, v);
+    }
+    if (rowBest > max) return max + 1;
+    before = prev;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * A small slip in spelling or spacing: "Benchpress", "Romanain deadlift", "Lat pulldwon".
+ * Longer names allow more slips; a name that is close to two different lifts matches neither.
+ */
+function typoMatch(name, custom) {
+  const clean = String(name ?? '').replace(/\([^)]*\)/g, ' ');
+  const typed = compactName(clean);
+  const typedRaw = compactName(clean, { plurals: false });
+  if (typed.length < 5) return null;
+  const allowed = typed.length >= 12 ? 2 : 1;
+  let best = null;
+  let bestD = allowed + 1;
+  let tie = false;
+  for (const ex of [...custom, ...LIBRARY]) {
+    for (const n of [ex.name, ...(ex.aliases ?? [])]) {
+      const d = Math.min(editDistance(typed, compactName(n), allowed), editDistance(typedRaw, compactName(n, { plurals: false }), allowed));
+      if (d < bestD) { best = ex; bestD = d; tie = false; } else if (d === bestD && best && best.key !== ex.key) tie = true;
+    }
+  }
+  return best && !tie && bestD <= allowed ? best : null;
+}
+
+/**
+ * What links an exercise's history across workouts and plans: the lift it is in the library
+ * (or one of your own), otherwise its name with spelling noise removed. Renaming "Bench Press" to
+ * "Barbell bench press" in a new plan keeps the same history, because both are the same lift.
+ */
+const byNameCache = new Map();
+export function historyKey(ex) {
+  if (ex?.libKey) return `k:${ex.libKey}`;
+  const name = String(ex?.name ?? '');
+  if (!byNameCache.has(name)) {
+    const lib = matchExercise(name);
+    byNameCache.set(name, lib ? `k:${lib.key}` : `n:${compactName(name)}`);
+  }
+  return byNameCache.get(name);
 }
 
 /** Muscle groups for browsing the library. */
