@@ -12,6 +12,9 @@ import { bestsOf } from '../domain/records.js';
 import { countedSets, summarize } from '../domain/sets.js';
 import { weekStartOf, addDays, localDateOf } from '../domain/dates.js';
 import { LineChart } from '../ui/LineChart.jsx';
+import { CountUp } from '../ui/CountUp.jsx';
+import { BodyMap } from '../ui/BodyMap.jsx';
+import { drawLiftCard, shareCard } from '../lib/shareCard.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href, go } from '../router.js';
 
@@ -47,11 +50,11 @@ function hm(minutes) {
   return [`${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}`, ''];
 }
 
-function Tile({ label, value, unit, delta }) {
+function Tile({ label, value, unit, delta, num, fmt }) {
   return (
     <div class="tile">
       <div class="tile-label">{label}</div>
-      <div><span class="tile-num">{value}</span>{unit ? <span class="tile-unit"> {unit}</span> : null}</div>
+      <div><span class="tile-num">{num !== undefined ? <CountUp value={num} format={fmt} /> : value}</span>{unit ? <span class="tile-unit"> {unit}</span> : null}</div>
       {delta && <div class="small muted">{delta}</div>}
     </div>
   );
@@ -122,9 +125,9 @@ export function Progress() {
           <span class="muted small">{fmtDay(thisWeek)} – {fmtDay(addDays(thisWeek, 6))}</span>
         </div>
         <div class="tiles tiles-2">
-          <Tile label="Workouts" value={now.workouts} delta={deltaText(now.workouts, before.workouts)} />
-          <Tile label="Hard sets" value={now.workingSets} delta={deltaText(now.workingSets, before.workingSets)} />
-          <Tile label="Volume" value={kg(vol(thisWeek))} unit="kg" delta={deltaText(vol(thisWeek), vol(lastWeek), kg)} />
+          <Tile label="Workouts" num={now.workouts} delta={deltaText(now.workouts, before.workouts)} />
+          <Tile label="Hard sets" num={now.workingSets} delta={deltaText(now.workingSets, before.workingSets)} />
+          <Tile label="Volume" num={vol(thisWeek)} fmt={kg} unit="kg" delta={deltaText(vol(thisWeek), vol(lastWeek), kg)} />
           <Tile label="Time trained" value={mins} unit={minsUnit} delta={deltaText(minutesByWeek.get(thisWeek) ?? 0, minutesByWeek.get(lastWeek) ?? 0, (m) => hm(m).join(' ').trim())} />
         </div>
         <div class="card streak">
@@ -146,6 +149,9 @@ export function Progress() {
           </div>
         </div>
         <p class="muted small">Target: {SET_TARGET.min}–{SET_TARGET.max} hard sets a week for each muscle. A set counts fully for the main muscle and half for muscles that help.</p>
+        <div class="card">
+          <BodyMap mode="sets" values={Object.fromEntries([...tally].map(([m, v]) => [m, round1(v)]))} label={`Hard sets per muscle, ${which === 'this' ? 'this' : 'last'} week`} />
+        </div>
         <MuscleBars rows={rows} />
         {notTrained.length > 0 && <p class="muted small">Not worked lately: {notTrained.map((m) => MUSCLES[m]).join(', ')}.</p>}
         {unmatched.size > 0 && <p class="muted small">Not counted (muscles unknown): {[...unmatched].join(', ')}. Use "Same as…" on the exercise to link it to a known lift.</p>}
@@ -275,6 +281,13 @@ export function ExerciseProgress({ id }) {
           : <LineChart points={tr.points} unit={tr.unit} title={tr.title} lowerIsBetter={tr.lowerIsBetter} />}
         {tr.metric === 'e1rm' && <p class="muted tiny">Estimated max is worked out from your best set of up to 12 reps. It's an estimate, not a weight you lifted.</p>}
         {tr.lowerIsBetter && <p class="muted tiny">Less assistance is better.</p>}
+        {tr.points.length > 0 && (
+          <button class="btn-secondary" onClick={async () => {
+            const best = tr.lowerIsBetter ? Math.min(...tr.points.map((p) => p.value)) : Math.max(...tr.points.map((p) => p.value));
+            const card = await drawLiftCard({ name: lift.name, title: tr.title, unit: tr.unit, points: tr.points, best: `${round1(best)} ${tr.unit}` });
+            await shareCard(card, `Lift Log ${lift.name} progress.png`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' '));
+          }}><Icon name="upload" size={16} />Share progress</button>
+        )}
       </section>
 
       <section class="stack-4" aria-labelledby="rec-h">
@@ -289,6 +302,12 @@ export function ExerciseProgress({ id }) {
           <Tile label="Workouts" value={lift.workouts} delta={`Since ${fmtDay(lift.exposures[0].date)}`} />
         </div>
       </section>
+
+      {musclesFor(key, custom).length > 0 && (
+        <section class="card body-compact" aria-label="Muscles worked">
+          <BodyMap mode="roles" values={Object.fromEntries(musclesFor(key, custom).map((m) => [m.muscle, m.role]))} label={`Muscles ${lift.name} works`} />
+        </section>
+      )}
 
       <section class="stack-4" aria-labelledby="recent-h">
         <h2 class="h2" id="recent-h">Recent workouts</h2>

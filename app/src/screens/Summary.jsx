@@ -7,6 +7,9 @@ import { round1 } from '../domain/e1rm.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
 import { setsLine } from '../data/progress.js';
+import { CountUp } from '../ui/CountUp.jsx';
+import { drawWorkoutCard, shareCard } from '../lib/shareCard.js';
+import { useState } from 'preact/hooks';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const RECORD_NAMES = {
@@ -60,10 +63,18 @@ export function Summary({ id, mode = 'summary' }) {
       </header>
 
       <div class="tiles">
-        <div class="tile"><div class="tile-num">{sets}<span class="tile-unit"> /{planned}</span></div><div class="tile-label"><Icon name="list" size={13} />Working sets</div></div>
+        <div class="tile"><div class="tile-num"><CountUp value={sets} /><span class="tile-unit"> /{planned}</span></div><div class="tile-label"><Icon name="list" size={13} />Working sets</div></div>
         <div class="tile"><div class="tile-num">{mins ?? '–'}<span class="tile-unit"> min</span></div><div class="tile-label"><Icon name="timer" size={13} />Duration</div></div>
-        <div class={`tile${records.length ? ' tile-good' : ''}`}><div class="tile-num">{records.length}</div><div class="tile-label"><Icon name="star" size={13} />Records</div></div>
+        <div class={`tile${records.length ? ' tile-good' : ''}`}><div class="tile-num"><CountUp value={records.length} /></div><div class="tile-label"><Icon name="star" size={13} />Records</div></div>
       </div>
+
+      {records.length > 0 && mode === 'summary' && (
+        <div class="record-moment" role="status">
+          <span class="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</span>
+          <Icon name="star" size={20} />
+          <span>{records.length === 1 ? 'New record!' : `${records.length} new records!`}</span>
+        </div>
+      )}
 
       {records.length > 0 && (
         <section class="card list">
@@ -107,6 +118,7 @@ export function Summary({ id, mode = 'summary' }) {
         )}
       </div>
       {session.lightDay && <p class="muted small">Light days are left out of comparisons, so a planned easy session never reads as a drop.</p>}
+      {sets > 0 && <ShareWorkout session={session} rows={rows} records={records} sets={sets} mins={mins} />}
     </main>
   );
 }
@@ -133,4 +145,34 @@ function extrasLine(ex) {
   const d = done.filter((x) => x.kind === 'drop').length;
   const parts = [w ? `${w} warm-up` : '', d ? `${d} drop` : ''].filter(Boolean);
   return parts.length ? ` · plus ${parts.join(', ')}` : '';
+}
+
+const fileName = (t) => `${t}.png`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ');
+
+function ShareWorkout({ session, rows, records, sets, mins }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const share = async () => {
+    setBusy(true); setError('');
+    try {
+      const volumeKg = rows.reduce((t, r) => t + (r.ex.kind === 'weighted' ? r.counted.reduce((a, x) => a + (x.loadKg ?? 0) * x.reps, 0) : 0), 0);
+      const card = await drawWorkoutCard({
+        dayName: session.dayName,
+        date: dateLabel.format(new Date(`${session.localDate}T12:00:00`)),
+        sets,
+        volumeKg,
+        minutes: mins,
+        lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex) })),
+        records: records.map((r) => ({ name: r.name, label: RECORD_NAMES[r.type].toLowerCase(), value: recordValue(r, r.value) })),
+      });
+      await shareCard(card, fileName(`Lift Log ${session.localDate} ${session.dayName}`));
+    } catch (e) { setError('The picture could not be made. Try again.'); console.error(e); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <button class="btn-secondary" disabled={busy} onClick={share}><Icon name="upload" size={16} />{busy ? 'Making the picture…' : 'Share this workout'}</button>
+      {error && <p class="field-error" role="alert">{error}</p>}
+    </>
+  );
 }

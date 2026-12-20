@@ -1,4 +1,5 @@
 import { useEffect } from 'preact/hooks';
+import { cloneElement } from 'preact';
 import { useRoute, tabFor } from './router.js';
 import { TabBar } from './ui/TabBar.jsx';
 import { Today } from './screens/Today.jsx';
@@ -39,6 +40,9 @@ export function App() {
   else if (name === 'progress') screen = <Progress />;
   else if (name === 'exercise' && param) screen = <ExerciseProgress id={decodeURIComponent(param)} />;
   else screen = <Today />;
+
+  // A new key per screen, so each screen fades in fresh (CSS, and only without Reduce Motion).
+  screen = cloneElement(screen, { key: `${name}/${param ?? ''}` });
 
   return (
     <>

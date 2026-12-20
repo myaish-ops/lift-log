@@ -12,6 +12,8 @@ import { isComparable, countedSets, fmtKg } from '../domain/sets.js';
 import { checkField, missingMessage } from '../domain/validate.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
+import { platesFor, usesPlates, defaultBar } from '../domain/plates.js';
+import { liftFor } from '../data/progress.js';
 
 export function Logger({ id }) {
   const session = useLive(() => loadSession(id), [id]);
@@ -179,9 +181,16 @@ function RestTimer() {
 
   return (
     <section class={`card rest${over ? ' rest-over' : ''}`} role="timer" aria-live={over ? 'assertive' : 'off'} aria-label={over ? 'Rest over' : `Rest, ${mmss} left`}>
-      <div class="grow stack-2">
-        <div class="row-gap"><span class="kicker row-gap"><Icon name="timer" size={14} />Rest</span><span class="rest-time">{over ? 'Go' : mmss}</span></div>
-        <div class="bar"><div class="bar-fill" style={{ width: `${pct}%` }} /></div>
+      <div class="rest-ring" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="48" height="48">
+          <circle class="rest-ring-track" cx="24" cy="24" r="20" />
+          <circle class="rest-ring-fill" cx="24" cy="24" r="20" pathLength="100" style={{ strokeDashoffset: `${over ? 0 : pct}` }} />
+        </svg>
+        <Icon name="timer" size={16} />
+      </div>
+      <div class="grow stack-1">
+        <span class="kicker">Rest</span>
+        <span class="rest-time">{over ? 'Go' : mmss}</span>
       </div>
       {!over && (
         <button class="btn-small" onClick={() => setMeta('rest', { endAt: rest.endAt + 30000, totalS: rest.totalS + 30 })}>+30 s</button>
@@ -206,6 +215,17 @@ function ExerciseCard({ ex, last, noRest = false }) {
   });
   const rest = noRest ? 0 : restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
   const anyDone = ex.sets.some((s) => s.completed);
+  const barSetting = useLive(async () => (await getMeta('barKg')) ?? 20, []);
+  const lift = ex.libKey ? liftFor(`k:${ex.libKey}`) : null;
+  // Plate helper: the weight of the next set to do (typed, or last time's), else the last one done.
+  let plateKg = null;
+  if (usesPlates(lift) && ex.kind === 'weighted') {
+    const open = rows.find((r) => r.set.kind === 'working' && !r.set.completed);
+    plateKg = open ? open.set.loadKg ?? lastWorking[open.workingIndex]?.loadKg ?? null : null;
+    if (plateKg === null) plateKg = [...ex.sets].reverse().find((x) => x.completed && x.loadKg)?.loadKg ?? null;
+  }
+  const bar = defaultBar(lift, barSetting ?? 20);
+  const plates = plateKg ? platesFor(plateKg, bar) : null;
 
   const repeatLast = async () => {
     const working = ex.sets.filter((s) => s.kind === 'working');
@@ -226,6 +246,21 @@ function ExerciseCard({ ex, last, noRest = false }) {
             {lastWorking.length > 0 ? ` · last ${lastText(ex.kind, lastWorking)}` : ''}
           </div>
           {ex.swappedFrom && <div class="muted small">Swapped from {ex.swappedFrom}</div>}
+          {plates && (
+            <div class="plates" aria-live="polite">
+              {plates.underBar ? <span class="muted small">{fmtKg(plateKg)} kg is under the {fmtKg(bar)} kg bar</span> : (
+                <>
+                  <span class="plate-stack" aria-hidden="true">
+                    {plates.perSide.map((p, i) => <i key={i} class={`plate p${String(p).replace('.', '_')}`} />)}
+                  </span>
+                  <span class="small">
+                    {plates.perSide.length ? <>Each side: <strong>{plates.perSide.map(fmtKg).join(' + ')}</strong></> : 'Just the bar'}
+                    <span class="muted"> · {fmtKg(plateKg)} kg on a {fmtKg(bar)} kg bar{plates.shortBy ? ` (${fmtKg(plates.shortBy)} kg short)` : ''}</span>
+                  </span>
+                </>
+              )}
+            </div>
+          )}
         </div>
         <div class="row-gap-8">
           <button class="icon-btn" aria-label={`Swap ${ex.name} for another exercise`} onClick={() => setSwapping(true)}>

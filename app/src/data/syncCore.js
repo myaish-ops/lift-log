@@ -18,7 +18,7 @@ export const SYNCED = [
   { table: 'sets', pk: 'id' },
   { table: 'exercises', pk: 'key' },
 ];
-export const SYNCED_SETTINGS = ['activePlanId', 'weekStart', 'exerciseLinks'];
+export const SYNCED_SETTINGS = ['activePlanId', 'weekStart', 'exerciseLinks', 'accent', 'barKg'];
 
 /** A fast 53-bit string hash (cyrb53), as a short string. */
 export function hashText(str) {

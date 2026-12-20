@@ -203,7 +203,7 @@ with sync_playwright() as p:
     # Progress
     pg.goto(U + '/#/progress')
     expect(pg.get_by_role('heading', name='This week')).to_be_visible()
-    tile = lambda label: pg.locator('.tile', has=pg.locator('.tile-label', has_text=re.compile(f'^{label}$'))).locator('.tile-num').inner_text()
+    tile = lambda label: pg.locator('.tile', has=pg.locator('.tile-label', has_text=re.compile(f'^{label}$'))).locator('.tile-num').evaluate("e => (e.querySelector('.sr-only') || e).textContent.trim()")
     wk3 = [w for w in log['workouts'] if w[0] >= '2026-12-14']
     check(tile('Workouts') == str(len(wk3)), f'Progress: {len(wk3)} workouts this week')
     check(re.search(r'3 weeks in a row', pg.locator('.streak').inner_text()) is not None, 'Progress: 3-week streak')
@@ -215,7 +215,7 @@ with sync_playwright() as p:
     pg.get_by_role('link', name=re.compile('^' + re.escape(first_name))).first.click()
     expect(pg.get_by_role('heading', name=first_name)).to_be_visible()
     done_days = [w for w in log['workouts'] if first_name in w[2]]
-    shown = int(pg.locator('.tile', has=pg.locator('.tile-label', has_text=re.compile('^Workouts$'))).locator('.tile-num').inner_text())
+    shown = int(pg.locator('.tile', has=pg.locator('.tile-label', has_text=re.compile('^Workouts$'))).locator('.tile-num').evaluate("e => (e.querySelector('.sr-only') || e).textContent.trim()"))
     check(shown == len(done_days), f'{first_name}: {shown} workouts, matches what was logged')
     pg.get_by_role('button', name='Show as a table').click()
     pts = pg.locator('.chart-table tbody tr').count()

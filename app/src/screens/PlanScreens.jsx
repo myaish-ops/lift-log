@@ -17,6 +17,7 @@ import { AiImport } from './AiImport.jsx';
 import { saveFile, loadTemplate } from '../lib/saveFile.js';
 import { go, href } from '../router.js';
 import { AI_IMPORT_ENABLED } from '../config.js';
+import { ACCENTS, applyAccent } from '../lib/theme.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -38,7 +39,9 @@ function Header({ kicker, title, back }) {
 export function Plans() {
   const plans = useLive(listPlans);
   const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
-  if (plans === undefined || weekStart === undefined) return <main class="screen" aria-busy="true" />;
+  const accent = useLive(async () => (await getMeta('accent')) ?? 'green');
+  const barKg = useLive(async () => (await getMeta('barKg')) ?? 20);
+  if (plans === undefined || weekStart === undefined || accent === undefined || barKg === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
     <main class="screen">
@@ -90,6 +93,32 @@ export function Plans() {
             {WEEKDAYS.map((d, i) => <option key={d} value={(i + 1) % 7}>{d}</option>)}
           </select>
           <span class="field-hint">Used for "This week" and weekly totals.</span>
+        </label>
+        <div class="field">
+          <span class="field-label" id="accent-label">Accent colour</span>
+          <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
+            {ACCENTS.map(([k, label, hex]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={accent === k}
+                aria-label={label}
+                class={`swatch${accent === k ? ' on' : ''}`}
+                style={{ '--swatch': hex }}
+                onClick={() => { applyAccent(k); setMeta('accent', k); }}
+              >
+                {accent === k && <Icon name="check" size={16} strokeWidth={2.6} />}
+              </button>
+            ))}
+          </div>
+        </div>
+        <label class="field">
+          <span class="field-label">Barbell weight</span>
+          <select class="text-input" value={barKg} onChange={(e) => setMeta('barKg', Number(e.currentTarget.value))}>
+            {[20, 15, 10, 7.5].map((kg) => <option key={kg} value={kg}>{kg} kg</option>)}
+          </select>
+          <span class="field-hint">Used by the plate helper on barbell lifts.</span>
         </label>
       </section>
     </main>

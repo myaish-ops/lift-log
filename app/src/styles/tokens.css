@@ -20,6 +20,12 @@
   --held: #5b6560;
   --drop: #f2a285;
   --drop-ink: #2a1409;
+  /* Accent: buttons, ticks, the active tab, links, highlights. Chosen in Settings; separate from
+     --good, which only ever means "progressed". All five pass 8:1 contrast on the background. */
+  --accent: #7ee2a8;
+  --accent-ink: #0b1a12;
+  --accent-tint: rgba(126, 226, 168, 0.08);
+  --accent-line: rgba(126, 226, 168, 0.45);
   /* Chart marks: one series. Checked against --surface (lightness band, chroma, 3:1 contrast). */
   --series: #338ced;
 
@@ -41,3 +47,8 @@
   --tap: 44px;
   --nav-height: 64px;
 }
+
+:root[data-accent='blue'] { --accent: #7cb8ff; --accent-ink: #08172b; --accent-tint: rgba(124, 184, 255, 0.08); --accent-line: rgba(124, 184, 255, 0.45); }
+:root[data-accent='violet'] { --accent: #b9a8ff; --accent-ink: #160f33; --accent-tint: rgba(185, 168, 255, 0.08); --accent-line: rgba(185, 168, 255, 0.45); }
+:root[data-accent='pink'] { --accent: #ff9fcb; --accent-ink: #2b0b1a; --accent-tint: rgba(255, 159, 203, 0.08); --accent-line: rgba(255, 159, 203, 0.45); }
+:root[data-accent='gold'] { --accent: #ffcf5c; --accent-ink: #2a1e00; --accent-tint: rgba(255, 207, 92, 0.08); --accent-line: rgba(255, 207, 92, 0.45); }
