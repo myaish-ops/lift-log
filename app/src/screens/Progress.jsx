@@ -137,7 +137,7 @@ export function Progress() {
       </section>
 
       <section class="stack-4" aria-labelledby="muscle-h">
-        <div class="row-between">
+        <div class="row-between head-row">
           <h2 class="h2" id="muscle-h">Sets per muscle</h2>
           <div class="segmented segmented-2" role="tablist" aria-label="Week">
             {[['this', 'This week'], ['last', 'Last week']].map(([k, label]) => (
@@ -260,7 +260,7 @@ export function ExerciseProgress({ id }) {
       {lift.names.length > 1 && <p class="muted small">Also logged as: {lift.names.filter((n) => n !== lift.name).join(', ')}.</p>}
 
       <section class="card stack-4" aria-labelledby="trend-h">
-        <div class="row-between">
+        <div class="row-between head-row">
           <h2 class="h2" id="trend-h">{tr.title}</h2>
           {canSwitch && (
             <div class="segmented segmented-2" role="tablist" aria-label="Chart shows">

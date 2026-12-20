@@ -13,10 +13,13 @@ export function parseRoute(hash = window.location.hash) {
 }
 
 export function useRoute() {
-  const [route, setRoute] = useState(parseRoute());
+  const [route, setRoute] = useState(parseRoute);
   useEffect(() => {
     const onChange = () => setRoute(parseRoute());
     window.addEventListener('hashchange', onChange);
+    // The address can change while the app is still starting (a quick tap, a link opened as it
+    // loads); that hashchange fired before this listener existed, so read the address again now.
+    onChange();
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
   return route;

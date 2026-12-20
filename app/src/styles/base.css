@@ -353,11 +353,21 @@ textarea.text-input { min-height: 180px; line-height: 1.45; resize: vertical; }
 .ed-group { width: 104px; flex: none; }
 .link-btn { align-self: flex-start; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; padding: 6px 0; min-height: 32px; }
 .save-bar {
-  position: sticky; bottom: 8px; z-index: 5;
-  display: flex; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-l);
-  background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  /* Pinned to the very bottom of the screen while the page scrolls under it. The screen has no
+     bottom padding when it has a Save bar, so there is no gap below the bar for content to show
+     through; the iPhone home-bar space sits inside the bar instead. */
+  position: sticky; bottom: 0; z-index: 5;
+  display: flex; gap: var(--space-2);
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom));
+  margin-top: calc(-1 * var(--space-2));
+  background: var(--bg);
 }
+.save-bar::before {
+  /* The solid background and top line run the full width of the screen, not just the content column. */
+  content: ''; position: absolute; top: 0; bottom: 0; left: -50vw; right: -50vw; z-index: -1;
+  background: var(--bg); border-top: 1px solid var(--line);
+}
+body .screen:has(> .save-bar), body.no-tabs .screen:has(> .save-bar) { padding-bottom: 0; }
 .segmented { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--line); }
 .segmented button {
   min-height: 52px; border: 0; border-radius: 11px; background: transparent; color: var(--text-muted);
@@ -375,7 +385,6 @@ textarea.text-input { min-height: 180px; line-height: 1.45; resize: vertical; }
 .sync-line.error { color: var(--drop); opacity: 0.9; }
 /* Screens without the tab bar need only the safe area below them. */
 body.no-tabs .screen { padding-bottom: calc(env(safe-area-inset-bottom) + var(--space-8)); }
-body.no-tabs .save-bar { bottom: 8px; }
 .photo-pick { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); }
 .photo-pick img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: var(--radius-s); background: var(--surface); }
 .photo-pick .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -448,3 +457,17 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 .account-link > div { flex: 1 1 auto; min-width: 0; }
 .account-link > svg { flex: none; }
 .account-link .row-gap-12 > svg { flex: none; }
+
+/* Tap targets: everything you tap is at least 40 px tall (Apple suggests 44 pt; 40 keeps rows compact). */
+.chips .chip { min-height: 40px; }
+.segmented.segmented-2 button { min-height: 40px; }
+.icon-btn.small { width: 40px; height: 40px; }
+.ed-name { min-height: 40px; overflow-wrap: anywhere; }
+.toggle { min-height: 40px; }
+
+/* Small phones: a heading and its toggle share a row when they fit, and stack when they don't. */
+.head-row { flex-wrap: wrap; row-gap: var(--space-2); }
+.head-row > .h2 { flex: 1 1 auto; min-width: 9ch; }
+.segmented.segmented-2 button, .btn-small { white-space: nowrap; }
+/* Three-way tabs may wrap onto two lines on small phones rather than run into each other. */
+.segmented:not(.segmented-2) button { white-space: normal; line-height: 1.2; padding-left: 4px; padding-right: 4px; }

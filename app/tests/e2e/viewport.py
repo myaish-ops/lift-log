@@ -4,6 +4,9 @@ Chromium has no iPhone keyboard, so this replaces window.visualViewport with a s
 what iOS reports, then checks the frame, the Save bar, and the reset after typing ends.
 Run against a build served on port 4184.
 """
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fixtures import plan_2027_csv
 from playwright.sync_api import sync_playwright, expect
 
 U = 'http://localhost:4184'
@@ -56,6 +59,27 @@ with sync_playwright() as p:
     pg.evaluate('() => window.scrollTo(0, 80)')
     pg.wait_for_timeout(200)
     check(pg.evaluate('window.scrollY') == 80, 'no fighting iOS while a box is being typed in')
+
+    # A long plan, scrolled halfway: the bar must touch the bottom edge, with nothing showing below it.
+    for w, h in [(390, 844), (320, 568)]:
+        pg = ctx.new_page(); pg.set_default_timeout(8000)
+        pg.on('pageerror', lambda e: errors.append(str(e)))
+        pg.set_viewport_size({'width': w, 'height': h})
+        pg.goto(U + '/#/import')
+        pg.get_by_role('tab', name='Spreadsheet').click()
+        pg.locator('input[type=file]').set_input_files(plan_2027_csv())
+        expect(pg.get_by_role('button', name='Save plan')).to_be_visible()
+        pg.evaluate("() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight / 2; }")
+        pg.wait_for_timeout(200)
+        bottom = pg.evaluate("() => Math.round(document.querySelector('.save-bar').getBoundingClientRect().bottom)")
+        check(abs(bottom - h) <= 1, f'{w}px: Save bar touches the bottom edge ({bottom} of {h})')
+        under = pg.evaluate(f"() => [4, {w // 2}, {w - 4}].map(x => !!document.elementFromPoint(x, {h} - 3)?.closest('.save-bar'))")
+        check(all(under), f'{w}px: the bottom strip is all Save bar, edge to edge {under}')
+        pg.evaluate("() => { const m = document.querySelector('main'); m.scrollTop = m.scrollHeight; }")
+        pg.wait_for_timeout(200)
+        last = pg.evaluate("() => { const b = document.querySelector('.save-bar').getBoundingClientRect(); const add = [...document.querySelectorAll('main .btn-ghost')].at(-1).getBoundingClientRect(); return [Math.round(add.bottom), Math.round(b.top)]; }")
+        check(last[0] <= last[1], f'{w}px: at the very end, "Add a day" sits above the bar {last}')
+        pg.get_by_role('button', name='Cancel').click()
     check(not errors, f'no errors {errors}')
     b.close()
 print('E2E VIEWPORT PASSED')

@@ -6,6 +6,7 @@ import { countedSets, fmtKg, summarize } from '../domain/sets.js';
 import { round1 } from '../domain/e1rm.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
+import { setsLine } from '../data/progress.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const RECORD_NAMES = {
@@ -87,6 +88,7 @@ export function Summary({ id, mode = 'summary' }) {
           <div key={r.ex.id} class="list-row row-between">
             <div class="stack-1 shrink">
               <div class="name">{r.ex.name}</div>
+              {r.counted.length > 0 && <div class="small">{setsLine(r.ex)}{extrasLine(r.ex)}</div>}
               <div class="muted small">{r.counted.length ? r.verdict.verdict ? r.verdict.reason : 'First time logged' : 'No sets done'}</div>
             </div>
             {r.counted.length ? <Pill verdict={r.verdict.verdict} /> : <span class="pill pill-new">Skipped</span>}
@@ -122,4 +124,13 @@ function Pill({ verdict }) {
   const map = { progressed: ['pill-good', 'up', 'Progressed'], held: ['pill-held', 'flat', 'Held'], dropped: ['pill-drop', 'down', 'Dropped'] };
   const [cls, icon, text] = map[verdict];
   return <span class={`pill ${cls}`}><Icon name={icon} size={13} strokeWidth={2.6} />{text}</span>;
+}
+
+/** Warm-up and drop sets, which don't count towards progress, noted after the working sets. */
+function extrasLine(ex) {
+  const done = (ex.sets ?? []).filter((x) => x.completed);
+  const w = done.filter((x) => x.kind === 'warmup').length;
+  const d = done.filter((x) => x.kind === 'drop').length;
+  const parts = [w ? `${w} warm-up` : '', d ? `${d} drop` : ''].filter(Boolean);
+  return parts.length ? ` · plus ${parts.join(', ')}` : '';
 }

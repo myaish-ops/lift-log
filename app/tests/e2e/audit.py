@@ -1,0 +1,130 @@
+"""Screen-by-screen audit at small and regular phone sizes.
+
+For every screen (and open sheets): nothing wider than the screen, every button / link / box has a
+name, tap targets at least 40×40 (24 for inline text links), no console errors, no text cut off by
+its own box. Saves a screenshot per screen to /tmp/audit/ for a human look. Run on port 4184.
+"""
+import json, os, re, subprocess, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from stage4 import FakeSupabase, SUPA
+from fixtures import load_2027
+from playwright.sync_api import sync_playwright, expect
+
+U = 'http://localhost:4184'
+OUT = '/tmp/audit'
+os.makedirs(OUT, exist_ok=True)
+backup = os.path.join(tempfile.mkdtemp(), 'b.json')
+subprocess.run(['node', 'tests/e2e/make_backup.mjs', backup], check=True, stdout=subprocess.DEVNULL)
+
+PROBE = r"""() => {
+  const W = innerWidth, out = { wide: [], unnamed: [], small: [], clipped: [] };
+  const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.closest('[aria-hidden="true"], .sr-only'); };
+  const desc = (e) => (e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' "' + (e.innerText || e.getAttribute('aria-label') || e.value || '').trim().slice(0, 30) + '"');
+  for (const e of document.querySelectorAll('#app *')) {
+    if (!vis(e)) continue;
+    const r = e.getBoundingClientRect();
+    if (r.right > W + 1 && !e.closest('.chips, .sheet-list, .mb-track, .chart-plot')) out.wide.push(desc(e) + ' right=' + Math.round(r.right));
+  }
+  for (const e of document.querySelectorAll('#app button, #app a[href], #app input, #app select, #app textarea, #app [role=tab], #app [role=button]')) {
+    if (!vis(e) || e.type === 'hidden' || (e.type === 'file' && getComputedStyle(e).opacity === '0')) continue;
+    const name = (e.getAttribute('aria-label') || e.innerText || e.title || (e.labels && [...e.labels].map(l => l.innerText).join(' ')) || e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.innerText || e.placeholder || '').trim();
+    if (!name) out.unnamed.push(desc(e));
+    const r = e.getBoundingClientRect();
+    const inline = e.matches('a') && getComputedStyle(e).display === 'inline';
+    const min = inline || e.classList.contains('link-btn') ? 24 : 40;
+    if ((r.width < min || r.height < min) && !e.closest('.sr-only')) out.small.push(desc(e) + ` ${Math.round(r.width)}×${Math.round(r.height)}`);
+  }
+  for (const e of document.querySelectorAll('#app button, #app .tile-num, #app .name, #app .title, #app .card-title, #app h1, #app h2')) {
+    if (!vis(e)) continue;
+    const s = getComputedStyle(e);
+    if ((s.overflow === 'hidden' || s.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1) out.clipped.push(desc(e));
+  }
+  // Text spilling out of its button (runs into the next one).
+  for (const e of document.querySelectorAll('#app button, #app a.btn-primary, #app a.btn-secondary')) {
+    if (!vis(e)) continue;
+    if (e.scrollWidth > e.clientWidth + 2) out.clipped.push(desc(e) + ` text ${e.scrollWidth}px in ${e.clientWidth}px`);
+  }
+  return out;
+}"""
+
+report = {}
+errors = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for (w, h) in [(320, 568), (390, 844)]:
+        ctx = b.new_context(viewport={'width': w, 'height': h}, device_scale_factor=2, is_mobile=True, has_touch=True,
+                            service_workers='block', timezone_id='Asia/Colombo', accept_downloads=True)
+        fake = FakeSupabase()
+        ctx.route(f'{SUPA}/**', fake.handle)
+        pg = ctx.new_page(); pg.set_default_timeout(10000)
+        pg.on('pageerror', lambda e: errors.append(f'{w}: {e}'))
+        pg.on('console', lambda m: m.type == 'error' and errors.append(f'{w}: {m.text}'))
+
+        def audit(name, settle=400):
+            pg.wait_for_timeout(settle)
+            r = pg.evaluate(PROBE)
+            pg.screenshot(path=f'{OUT}/{w}-{name}.png')
+            pg.evaluate("() => { const m = document.querySelector('main'); if (m) m.scrollTop = m.scrollHeight; }")
+            pg.wait_for_timeout(150)
+            r2 = pg.evaluate(PROBE)
+            pg.screenshot(path=f'{OUT}/{w}-{name}-end.png')
+            pg.evaluate("() => { const m = document.querySelector('main'); if (m) m.scrollTop = 0; }")
+            merged = {k: sorted(set(r[k] + r2[k])) for k in r}
+            report[f'{w} {name}'] = {k: v for k, v in merged.items() if v}
+
+        pg.goto(U + '/#/today'); audit('today-empty')
+        pg.goto(U + '/#/progress'); audit('progress-empty')
+        pg.goto(U + '/#/history'); audit('history-empty')
+        pg.goto(U + '/#/plans'); audit('plans-empty')
+        pg.goto(U + '/#/account'); audit('account-signed-out')
+        pg.locator('input[type=file]').set_input_files(backup)
+        pg.get_by_role('button', name='Restore', exact=True).click()
+        expect(pg.get_by_text('Restored')).to_be_visible()
+        load_2027(pg, U); audit('today')
+        pg.get_by_role('button', name='Pick another day').click(); audit('today-pick-day')
+        pg.goto(U + '/#/today')
+        pg.get_by_role('button', name='Start workout').click(); pg.wait_for_function("() => location.hash.startsWith('#/log/')")
+        card = pg.locator('section.card.exercise').first
+        card.get_by_label('Set 1 weight in kilograms').fill('22'); card.get_by_label('Set 1 reps').fill('10')
+        card.get_by_role('button', name='Mark set 1 done').click(); audit('logger-rest-timer')
+        card.get_by_role('button', name=re.compile('Show notes')).click(); audit('logger-notes')
+        pg.get_by_role('button', name=re.compile('^Swap ')).first.click(); audit('logger-swap-sheet')
+        pg.get_by_role('button', name='Close').first.click() if pg.get_by_role('button', name='Close').count() else pg.keyboard.press('Escape')
+        card.get_by_label('Set 2 reps').fill('abc'); card.get_by_label('Set 2 reps').blur(); audit('logger-field-error')
+        card.get_by_label('Set 2 reps').fill('9')
+        pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
+        pg.goto(U + '/#/history'); audit('history')
+        pg.locator('main a[href^="#/session/"]').nth(1).click(); audit('session')
+        pg.goto(U + '/#/progress'); audit('progress')
+        pg.get_by_role('tab', name='Last week').click(); audit('progress-last-week')
+        pg.goto(U + '/#/exercise/k%3Abarbell-bench-press'); audit('exercise-weighted')
+        pg.get_by_role('button', name='Show as a table').click(); audit('exercise-table')
+        pg.get_by_role('button', name='Same as…').click(); audit('exercise-same-as')
+        pg.goto(U + '/#/exercise/k%3Aplank'); audit('exercise-time')
+        pg.goto(U + '/#/exercise/k%3Apull-up'); audit('exercise-bodyweight')
+        pg.goto(U + '/#/plans'); audit('plans')
+        pg.locator('[aria-label="Your plans"] .link-card').first.click(); audit('plan-view')
+        pg.get_by_role('link', name=re.compile('Edit')).first.click(); audit('plan-edit')
+        pg.locator('.ed-ex .ed-name').first.click(); audit('picker')
+        pg.get_by_role('dialog').get_by_role('button', name='Legs', exact=True).click(); audit('picker-legs')
+        pg.get_by_role('dialog').get_by_role('button', name=re.compile('Add .*your own|Add your own')).first.click(); audit('picker-add-own')
+        pg.keyboard.press('Escape')
+        pg.goto(U + '/#/plans'); pg.goto(U + '/#/edit/new')
+        if pg.get_by_role('button', name='Start over').count(): pg.get_by_role('button', name='Start over').click()
+        audit('plan-new')
+        pg.goto(U + '/#/import'); audit('import-text')
+        pg.get_by_role('tab', name='Spreadsheet').click(); audit('import-spreadsheet')
+        pg.get_by_role('tab', name=re.compile('Photo')).click(); audit('import-ai-signed-out')
+        pg.goto(U + '/#/account'); audit('account')
+        ctx.close()
+    b.close()
+
+json.dump(report, open(f'{OUT}/report.json', 'w'), indent=1)
+issues = {k: v for k, v in report.items() if v}
+for k, v in issues.items():
+    print(k)
+    for kind, items in v.items():
+        for it in items[:6]:
+            print(f'   {kind}: {it}')
+print('console errors:', errors)
+print(f'AUDIT DONE: {len(report)} screens, {len(issues)} with findings')
