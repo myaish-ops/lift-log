@@ -35,6 +35,8 @@ with sync_playwright() as p:
     pg.goto(U + '/#/edit/new')
     expect(pg.get_by_role('button', name='Save plan')).to_be_visible()
     check(frame() == [0, 844], f'full screen with nothing covering it {frame()}')
+    short = pg.evaluate("() => Math.round(document.querySelector('.save-bar').getBoundingClientRect().bottom)")
+    check(short == 844, f'a short new plan: Save bar still sits on the bottom edge ({short})')
     bar_before = pg.evaluate("() => Math.round(document.querySelector('.save-bar').getBoundingClientRect().bottom)")
 
     # Keyboard opens: iOS shrinks the visible area to 500 px and pans it down by 120 px.
