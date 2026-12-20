@@ -1,4 +1,4 @@
-// History, Plans and Progress. Progress fills in at Stage 5.
+// History of finished workouts.
 import { useLive } from '../lib/useLive.js';
 import { completedSessions } from '../data/sessions.js';
 import { db } from '../data/db.js';
@@ -16,14 +16,6 @@ function Header({ kicker, title }) {
   );
 }
 
-function Coming({ stage, children }) {
-  return (
-    <section class="card coming">
-      <div class="kicker">Coming in stage {stage}</div>
-      <p class="muted body">{children}</p>
-    </section>
-  );
-}
 
 export function History() {
   const list = useLive(async () => {
@@ -54,16 +46,8 @@ export function History() {
           ))}
         </section>
       )}
-      <Coming stage="5">Filters by exercise, plan and day.</Coming>
+      {list.length > 0 && <a class="card link-card row-between" href={href('progress')}><span class="body">Progress for each exercise</span><Icon name="arrowRight" size={18} /></a>}
     </main>
   );
 }
 
-export function Progress() {
-  return (
-    <main class="screen">
-      <Header kicker="Am I progressing?" title="Progress" />
-      <Coming stage="5">Weekly review, sets per muscle, exercise trends and plateau flags.</Coming>
-    </main>
-  );
-}

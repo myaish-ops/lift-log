@@ -1,8 +1,9 @@
 // Workout sessions: start, log sets, finish. Every call writes straight to the device.
-import { db, newId, timeZone, setMeta } from './db.js';
+import { db, getMeta, newId, timeZone, setMeta } from './db.js';
 import { localDateOf } from '../domain/dates.js';
 import { exerciseKey } from '../domain/workout.js';
 import { historyKey } from './library.js';
+import { groupKeys } from './progress.js';
 
 const nowIso = () => new Date().toISOString();
 
@@ -134,7 +135,9 @@ export async function inProgressSession() {
 /** Past workouts of this exercise: give the exercise (or its history key). */
 export async function exposuresFor(exOrKey, opts = {}) {
   const key = typeof exOrKey === 'string' ? exOrKey : historyKey(exOrKey);
-  const rows = await db.sessionExercises.where('historyKey').equals(key).toArray();
+  // "Same as…" links: exercises you've said are the same lift share one history.
+  const keys = groupKeys(key, (await getMeta('exerciseLinks')) ?? {});
+  const rows = await db.sessionExercises.where('historyKey').anyOf(keys).toArray();
   const out = [];
   for (const se of rows) {
     if (se.sessionId === opts.excludeSessionId) continue;

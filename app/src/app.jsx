@@ -4,12 +4,13 @@ import { TabBar } from './ui/TabBar.jsx';
 import { Today } from './screens/Today.jsx';
 import { Logger } from './screens/Logger.jsx';
 import { Summary } from './screens/Summary.jsx';
-import { History, Progress } from './screens/Screens.jsx';
+import { History } from './screens/Screens.jsx';
+import { Progress, ExerciseProgress } from './screens/Progress.jsx';
 import { Plans, PlanView, PlanEditor, ImportPlan } from './screens/PlanScreens.jsx';
 import { Account } from './screens/Account.jsx';
 
 const TITLES = {
-  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account',
+  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account', exercise: 'Exercise',
 };
 
 // Screens with their own back button and text boxes or a workout in progress: no tab bar,
@@ -36,6 +37,7 @@ export function App() {
   else if (name === 'import') screen = <ImportPlan />;
   else if (name === 'account') screen = <Account />;
   else if (name === 'progress') screen = <Progress />;
+  else if (name === 'exercise' && param) screen = <ExerciseProgress id={decodeURIComponent(param)} />;
   else screen = <Today />;
 
   return (

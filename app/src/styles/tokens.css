@@ -20,6 +20,8 @@
   --held: #5b6560;
   --drop: #f2a285;
   --drop-ink: #2a1409;
+  /* Chart marks: one series. Checked against --surface (lightness band, chroma, 3:1 contrast). */
+  --series: #338ced;
 
   --font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 

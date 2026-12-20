@@ -393,3 +393,51 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 .ed-ex.flash { animation: flash 1.6s ease-out; }
 @keyframes flash { 0%, 30% { background: var(--surface-2); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .ed-ex.flash { animation: none; outline: 2px solid var(--text-muted); } }
+
+/* ---------- Progress (Stage 5) ---------- */
+.tiles.tiles-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.segmented.segmented-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 3px; }
+.segmented.segmented-2 button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.streak svg { color: var(--text-muted); flex: none; }
+.right { text-align: right; }
+.tiny { font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.confirm { padding: var(--space-4); border-radius: var(--radius-m); background: var(--surface-2); }
+
+/* Sets per muscle: one bar per muscle, the 10–20 target as a shaded band with dashed edges. */
+.muscle-bars { display: flex; flex-direction: column; gap: 12px; }
+.mb-row { display: grid; grid-template-columns: 86px 1fr 34px; align-items: center; gap: 10px; }
+.mb-name { font-size: 14px; color: var(--text); display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.mb-status { font-size: 11px; color: var(--text-hint); }
+.mb-status.ok { color: var(--text-muted); }
+.mb-track { position: relative; height: 14px; }
+.mb-band { position: absolute; top: -7px; bottom: -7px; background: rgba(238, 241, 238, 0.05); }
+.mb-ref { position: absolute; top: -7px; bottom: -7px; border-left: 1.5px dashed var(--text-hint); }
+.mb-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 0 4px 4px 0; max-width: 100%; }
+.mb-val { font-size: 14px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.mb-scale { position: relative; height: 14px; }
+.mb-scale span { position: absolute; transform: translateX(-50%); font-size: 11px; color: var(--text-hint); }
+.streak { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: left; }
+.lift-now { flex: none; }
+.strong { font-weight: 700; }
+.trend { display: inline-flex; color: var(--text-muted); }
+.trend.up { color: var(--good); }
+.trend.down { color: var(--drop); }
+
+/* Line chart */
+.chart { display: flex; flex-direction: column; gap: var(--space-3); }
+.chart-readout { min-height: 62px; }
+.chart-value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.chart-value .muted { font-size: 15px; font-weight: 600; }
+.chart-change { color: var(--text-muted); margin-top: 2px; }
+.chart-plot { width: 100%; touch-action: pan-y; cursor: crosshair; border-radius: var(--radius-s); outline-offset: 4px; }
+.chart-plot svg { display: block; }
+.chart-grid { stroke: var(--line); stroke-width: 1; }
+.chart-axis { fill: var(--text-hint); font-size: 11px; font-family: var(--font); font-variant-numeric: tabular-nums; }
+.chart-line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart-area { fill: var(--series); opacity: 0.1; }
+.chart-cross { stroke: var(--line-strong); stroke-width: 1; }
+.chart-dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.chart-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.chart-table th, .chart-table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.chart-table th { color: var(--text-muted); font-weight: 600; }
