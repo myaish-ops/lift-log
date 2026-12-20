@@ -5,7 +5,7 @@ import { LIBRARY, MUSCLES, matchExercise, searchExercises, normName } from '../.
 import { readPlanRows } from '../../src/domain/planRows.js';
 import { setPlan, stepsFromCell, stepHint, supersetFromName, formatSteps } from '../../src/domain/pyramid.js';
 
-const plan2027 = JSON.parse(fs.readFileSync(new URL('../../src/data/examples/plan-2027.json', import.meta.url)));
+const plan2027 = JSON.parse(fs.readFileSync(new URL('../fixtures/plan-2027.json', import.meta.url)));
 
 test('the library has about 150 lifts, unique keys, and known muscles only', () => {
   assert.ok(LIBRARY.length >= 140, `only ${LIBRARY.length}`);

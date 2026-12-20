@@ -3,11 +3,7 @@
 import { db, newId, getMeta, setMeta, askToPersist } from './db.js';
 import { draftFromRows, draftProblems } from './planDraft.js';
 import { exerciseKey } from '../domain/workout.js';
-import plan2027 from './examples/plan-2027.json';
 
-export const EXAMPLE_PLANS = [
-  { id: 'plan-2027', name: '2027 programme', blurb: '5 days: upper, lower, pull, push, lower', rows: plan2027 },
-];
 
 /**
  * Saves a draft. Without planId it makes a new plan (version 1) and makes it active;

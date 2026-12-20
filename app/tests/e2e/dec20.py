@@ -12,6 +12,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from playwright.sync_api import sync_playwright, expect
+from fixtures import load_2027
 
 U = 'http://localhost:4184'
 PLAN = """MONDAY – PUSH
@@ -57,8 +58,7 @@ with sync_playwright() as p:
     def bar_box():
         return pg.evaluate("() => { const r = document.querySelector('.tabbar').getBoundingClientRect(); return [r.top, r.bottom, innerHeight]; }")
 
-    pg.goto(U + '/#/today')
-    pg.get_by_role('button', name='2027 programme').first.click()
+    load_2027(pg, U)
     pg.goto(U + '/#/plans')
     top, bottom, h = bar_box()
     check(abs(bottom - h) < 1, f'tab bar on the bottom edge ({bottom} of {h})')

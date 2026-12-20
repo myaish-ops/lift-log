@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { getMeta, setMeta } from '../data/db.js';
 import {
-  listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf, EXAMPLE_PLANS, createPlanFromRows,
+  listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf,
   listCustomExercises,
 } from '../data/plans.js';
 import {
@@ -38,7 +38,6 @@ function Header({ kicker, title, back }) {
 export function Plans() {
   const plans = useLive(listPlans);
   const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
-  const [busy, setBusy] = useState(false);
   if (plans === undefined || weekStart === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
@@ -54,13 +53,7 @@ export function Plans() {
 
       {plans.length === 0 ? (
         <section class="card stack-3">
-          <p class="muted body">No plans yet. Build one, bring yours, or start from this one:</p>
-          {EXAMPLE_PLANS.map((p) => (
-            <button key={p.id} class="choice" disabled={busy} onClick={async () => { setBusy(true); try { await createPlanFromRows(p.name, p.rows); } finally { setBusy(false); } }}>
-              <span class="choice-name">{p.name}</span>
-              <span class="muted small">{p.blurb}</span>
-            </button>
-          ))}
+          <p class="muted body">No plans yet. Build one from scratch, or bring the plan you already follow: type or paste it, upload a spreadsheet, or take a photo.</p>
         </section>
       ) : (
         <section class="stack-3" aria-label="Your plans">

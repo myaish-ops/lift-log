@@ -6,6 +6,7 @@ and checks the switch happens on leaving the workout, with nothing lost and offl
 Run from app/:  python3 tests/e2e/updates.py
 """
 import glob
+import sys
 import os
 import shutil
 import subprocess
@@ -13,6 +14,8 @@ import tempfile
 import time
 
 from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fixtures import load_2027
 
 PORT = 4182
 URL = f'http://localhost:{PORT}'
@@ -68,7 +71,7 @@ def main():
             pg.on('pageerror', lambda e: errors.append(str(e)))
             pg.goto(f'{URL}/#/today')
             assert poll(pg, '() => navigator.serviceWorker.controller !== null'), 'first visit not offline-ready'
-            pg.get_by_role('button', name='2027 programme').first.click()
+            load_2027(pg, URL)
             pg.get_by_role('button', name='Start workout').click()
             pg.get_by_label('Set 1 weight in kilograms').first.fill('22')
             pg.get_by_label('Set 1 reps').first.click()

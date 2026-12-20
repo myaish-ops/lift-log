@@ -8,6 +8,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from playwright.sync_api import sync_playwright, expect
+from fixtures import load_2027
 U='http://localhost:4184'
 fake = FakeSupabase()
 shots = []
@@ -22,7 +23,7 @@ with sync_playwright() as p:
         w = pg.evaluate("() => document.documentElement.scrollWidth")
         if w > 390: errs.append(f'{name}: page wider than screen ({w}px)')
     pg.goto(U+'/#/today'); shot('today-empty')
-    pg.get_by_role('button', name='2027 programme').first.click(); shot('today')
+    load_2027(pg, U); shot('today')
     # Logger: finish with nothing
     pg.get_by_role('button', name='Start workout').click()
     pg.get_by_role('button', name='Finish').click()

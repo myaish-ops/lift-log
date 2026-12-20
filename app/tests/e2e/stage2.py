@@ -3,6 +3,8 @@
 import re, sys
 from playwright.sync_api import sync_playwright, expect
 import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fixtures import load_2027
 URL = os.environ.get("LIFTLOG_URL", "http://localhost:4173")
 errors = []
 with sync_playwright() as p:
@@ -11,8 +13,7 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errors.append(str(e)))
-    pg.goto(URL + "/#/today")
-    pg.get_by_role("button", name=re.compile("2027 programme")).click()
+    load_2027(pg, URL)
     expect(pg.get_by_text("Monday – Upper (upper chest + lats)")).to_be_visible()
     expect(pg.get_by_text("Next up · Day 1 of 5")).to_be_visible()
     pg.get_by_role("button", name="Start workout").click()

@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse, parse_qs
 
 from playwright.sync_api import sync_playwright, expect
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fixtures import load_2027
 
 DIST = sys.argv[1] if len(sys.argv) > 1 else '/tmp/acctdist'
 PORT = 4183
@@ -171,8 +173,7 @@ def main():
 
             # ---- Phone A: use the app signed out, then sign in.
             ctx_a, a = phone('A')
-            a.goto(f'{URL}/#/today')
-            a.get_by_role('button', name='2027 programme').first.click()
+            load_2027(a, URL)
             a.get_by_role('button', name='Start workout').click()
             a.get_by_label('Set 1 weight in kilograms').first.fill('22')
             a.get_by_label('Set 1 reps').first.fill('10')
@@ -300,8 +301,7 @@ def main():
             print("another account on phone A: asked first, nothing leaked, phone cleared")
 
             # ---- Deleting an account.
-            a.goto(f'{URL}/#/today')
-            a.get_by_role('button', name='2027 programme').first.click()
+            load_2027(a, URL)
             a.wait_for_timeout(5000)
             assert fake.count('friend@example.com', 'plans') == 1
             a.goto(f'{URL}/#/account')

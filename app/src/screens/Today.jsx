@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { loadActivePlan, createPlanFromRows, EXAMPLE_PLANS } from '../data/plans.js';
+import { loadActivePlan } from '../data/plans.js';
 import { startSession, completedSessions, inProgressSession, exposuresFor } from '../data/sessions.js';
 import { nextDayPosition, formatTarget } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
@@ -33,22 +33,11 @@ export function Today() {
         <section class="card">
           <div class="kicker">Get started</div>
           <div class="card-title">Choose a plan</div>
-          <p class="muted body">Build your own, bring one as text, a spreadsheet or a photo, or start from the plan below.</p>
+          <p class="muted body">Build your own, or bring one you already have as text, a spreadsheet or a photo.</p>
           <div class="row-gap-8">
             <a class="btn-secondary grow" href="#/edit/new"><Icon name="plus" size={16} strokeWidth={2.2} />Build</a>
             <a class="btn-secondary grow" href="#/import"><Icon name="upload" size={16} />Bring yours</a>
           </div>
-          {EXAMPLE_PLANS.map((p) => (
-            <button
-              key={p.id}
-              class="choice"
-              disabled={busy}
-              onClick={async () => { setBusy(true); try { await createPlanFromRows(p.name, p.rows); } finally { setBusy(false); } }}
-            >
-              <span class="choice-name">{p.name}</span>
-              <span class="muted small">{p.blurb}</span>
-            </button>
-          ))}
         </section>
       </main>
     );
