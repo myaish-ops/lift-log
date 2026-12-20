@@ -83,7 +83,8 @@ def main():
             pg.wait_for_timeout(1500)
             assert bundle(pg) == old, 'switched during a workout'
             assert pg.get_by_label('Set 1 weight in kilograms').first.input_value() == '22'
-            print('update waits during the workout')
+            assert pg.locator('.update-pill').count() == 0, 'update pill showed during a workout'
+            print('update waits during the workout, with no pill')
 
             pg.get_by_label('Back to Today').click()
             pg.wait_for_timeout(4000)

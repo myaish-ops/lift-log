@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { cloneElement } from 'preact';
 import { useRoute, tabFor } from './router.js';
 import { TabBar } from './ui/TabBar.jsx';
@@ -9,6 +9,8 @@ import { History } from './screens/Screens.jsx';
 import { Progress, ExerciseProgress } from './screens/Progress.jsx';
 import { Plans, PlanView, PlanEditor, ImportPlan } from './screens/PlanScreens.jsx';
 import { Account } from './screens/Account.jsx';
+import { Icon } from './ui/Icon.jsx';
+import { updateReady, onUpdateReady, applyUpdate, BUSY_SCREENS } from './lib/updates.js';
 
 const TITLES = {
   today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account', exercise: 'Exercise',
@@ -17,6 +19,18 @@ const TITLES = {
 // Screens with their own back button and text boxes or a workout in progress: no tab bar,
 // so nothing fixed at the bottom jumps about when the keyboard or a photo picker opens.
 const NO_TABS = new Set(['log', 'edit', 'import', 'account']);
+
+// Shows once a new version has downloaded; never during a workout or while editing a plan.
+function UpdatePill({ name }) {
+  const [ready, setReady] = useState(updateReady());
+  useEffect(() => onUpdateReady(setReady), []);
+  if (!ready || BUSY_SCREENS.has(name)) return null;
+  return (
+    <button type="button" class="update-pill" onClick={applyUpdate}>
+      <Icon name="rotate" size={16} /> New version ready · <strong>Update</strong>
+    </button>
+  );
+}
 
 export function App() {
   const { name, param } = useRoute();
@@ -47,6 +61,7 @@ export function App() {
   return (
     <>
       {screen}
+      <UpdatePill name={name} />
       {!NO_TABS.has(name) && <TabBar active={tabFor(name)} />}
     </>
   );

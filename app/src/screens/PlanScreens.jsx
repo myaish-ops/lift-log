@@ -18,6 +18,7 @@ import { saveFile, loadTemplate } from '../lib/saveFile.js';
 import { go, href } from '../router.js';
 import { AI_IMPORT_ENABLED } from '../config.js';
 import { ACCENTS, applyAccent } from '../lib/theme.js';
+import { checkForUpdates } from '../lib/updates.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -120,8 +121,40 @@ export function Plans() {
           </select>
           <span class="field-hint">Used by the plate helper on barbell lifts.</span>
         </label>
+        <AppVersion />
       </section>
     </main>
+  );
+}
+
+const UPDATE_TEXT = {
+  checking: 'Checking…',
+  updating: 'Updating… the app will reopen in a moment.',
+  latest: 'You have the latest version.',
+  offline: 'You’re offline. Try again when you have signal.',
+  unavailable: 'Updates arrive on their own in this browser. Reload the page to get the newest version.',
+  error: 'Couldn’t check just now. Try again in a minute.',
+};
+
+function AppVersion() {
+  const [state, setState] = useState(null);
+  async function check() {
+    setState('checking');
+    setState(await checkForUpdates());
+  }
+  return (
+    <div class="app-version">
+      <div class="row-between">
+        <div>
+          <span class="field-label">App version</span>
+          <p class="muted small">Lift Log {__APP_VERSION__} · {__APP_BUILT__}</p>
+        </div>
+        <button type="button" class="btn-secondary" onClick={check} disabled={state === 'checking' || state === 'updating'}>
+          <Icon name="rotate" size={16} /> Check for updates
+        </button>
+      </div>
+      <p class="muted small" role="status">{state ? UPDATE_TEXT[state] : ''}</p>
+    </div>
   );
 }
 

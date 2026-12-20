@@ -563,3 +563,19 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
   .row-gap-8 > .btn-primary, .row-gap-8 > .btn-secondary { font-size: 15px; padding-left: 10px; padding-right: 10px; gap: 6px; min-width: 0; }
 }
 .btn-primary > svg, .btn-secondary > svg, .btn-light > svg, .btn-ghost > svg { flex: none; }
+
+/* App version and update check (Settings). */
+.app-version { display: grid; gap: 6px; padding-top: 4px; }
+.app-version .row-between { flex-wrap: wrap; gap: 10px; }
+.app-version p { margin: 0; }
+/* "New version ready" pill, floating above the tab bar. */
+.update-pill {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom) + 12px);
+  z-index: 30; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 16px; border-radius: 999px; white-space: nowrap;
+  background: var(--accent); color: var(--accent-ink); border: 0;
+  font: inherit; font-size: 15px; font-weight: 600; box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+}
+.update-pill svg { flex: none; }
+body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
