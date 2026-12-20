@@ -145,7 +145,11 @@ with sync_playwright() as p:
     # Opening the editor and leaving without changes doesn't leave an "unsaved changes" note behind.
     ctx3 = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
     p3 = ctx3.new_page(); p3.set_default_timeout(8000)
+    # An empty draft left by an older version is ignored too.
+    p3.goto(U + '/#/plans')
+    p3.evaluate("""() => new Promise(r => { const q = indexedDB.open('liftlog'); q.onsuccess = () => { const t = q.result.transaction('meta', 'readwrite'); t.objectStore('meta').put({ key: 'draft:new', value: { draft: { name: '', days: [{ name: 'Day 1', exercises: [] }] }, issues: [], source: 'editor' } }); t.oncomplete = () => r(); }; })""")
     p3.goto(U + '/#/edit/new'); expect(p3.get_by_role('button', name='Save plan')).to_be_visible(); p3.wait_for_timeout(700)
+    check(p3.get_by_text('unsaved changes from earlier').count() == 0, 'an empty draft left by an older version is ignored')
     p3.goto(U + '/#/plans'); p3.goto(U + '/#/edit/new'); expect(p3.get_by_role('button', name='Save plan')).to_be_visible(); p3.wait_for_timeout(300)
     check(p3.get_by_text('unsaved changes from earlier').count() == 0, 'opening a blank plan and leaving leaves no "unsaved changes" note')
     p3.get_by_role('textbox', name='Plan name').fill('Half done'); p3.wait_for_timeout(700)

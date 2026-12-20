@@ -205,7 +205,10 @@ export function PlanEditor({ id }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const saved = await getMeta(draftKey(id));
+      let saved = await getMeta(draftKey(id));
+      // A blank draft (saved just by opening the editor, as older versions did) isn't work to resume.
+      const blank = (d) => !d?.name?.trim() && (d?.days ?? []).every((day, i) => !day.exercises?.length && (!day.name?.trim() || day.name === `Day ${i + 1}`));
+      if (saved && isNew && !saved.fresh && blank(saved.draft)) { await setMeta(draftKey(id), null); saved = null; }
       // A draft just handed over by an import is new; one left from before is "resumed".
       if (saved) { if (alive) setState(withUids({ ...saved, resumed: !saved.fresh, fresh: false, dirty: true })); return; }
       if (isNew) { if (alive) setState(withUids({ draft: { name: '', days: [{ name: 'Day 1', exercises: [] }] }, issues: [], source: 'editor' })); return; }
