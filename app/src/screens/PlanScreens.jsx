@@ -78,11 +78,11 @@ export function Plans() {
         </section>
       )}
 
-      <a class="card link-card row-between" href={href('account')}>
+      <a class="card link-card row-between account-link" href={href('account')}>
         <div class="row-gap-12">
           <Icon name="cloud" size={20} />
           <div class="stack-1">
-            <div class="card-title">Account &amp; backup</div>
+            <div class="name">Account &amp; backup</div>
             <div class="muted small">Sync between devices, download a backup or a spreadsheet</div>
           </div>
         </div>

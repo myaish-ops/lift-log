@@ -441,3 +441,10 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 .chart-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .chart-table th, .chart-table td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .chart-table th { color: var(--text-muted); font-weight: 600; }
+
+/* A link card's text takes the room; its arrow never wraps onto a line of its own. */
+.card.row-between { flex-direction: row; }
+.account-link { flex-wrap: nowrap; gap: var(--space-3); }
+.account-link > div { flex: 1 1 auto; min-width: 0; }
+.account-link > svg { flex: none; }
+.account-link .row-gap-12 > svg { flex: none; }
