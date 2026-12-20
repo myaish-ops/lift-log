@@ -12,9 +12,11 @@ const DAILY_LIMIT = 10;
 const MAX_TEXT = 20_000;
 const MAX_IMAGE_B64 = 6_000_000; // about 4.5 MB of JPEG
 const PROVIDER = Deno.env.get('AI_PROVIDER') ?? 'gemini';
-// Both are asked at once; the first good answer wins (see readWithGemini).
+// All are asked at once; the first good answer wins (see readWithGemini).
 // Each entry: model and its lowest useful thinking level (3.8 Flash has no "minimal").
+// 3.5 Flash-Lite is the quick one: built for low-latency extraction, and it has its own free quota.
 const GEMINI_MODELS = [
+  { model: 'gemini-3.5-flash-lite', thinking: 'minimal', timeoutMs: 40_000 },
   { model: Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.8-flash', thinking: 'low', timeoutMs: 45_000 },
   { model: 'gemini-3.6-flash', thinking: 'minimal', timeoutMs: 40_000 },
 ];
@@ -155,6 +157,7 @@ async function askGemini(apiKey: string, parts: unknown[], m: typeof GEMINI_MODE
     { responseMimeType: 'application/json' },
   ];
   const started = Date.now();
+  let retried = false;
   for (let i = geminiConfigIndex[model] ?? 0; i < configs.length; i += 1) {
     let res: Response;
     try {
@@ -174,7 +177,17 @@ async function askGemini(apiKey: string, parts: unknown[], m: typeof GEMINI_MODE
       throw e;
     }
     if (res.status === 400) { console.error('gemini 400', model, i, (await res.text()).slice(0, 240)); continue; }
-    if (res.status === 429 || res.status >= 500) throw new GeminiSkip('busy', `${model} busy ${res.status}`);
+    if (res.status === 429 || res.status >= 500) {
+      // A "busy" answer often clears in a moment: try once more if there is time left.
+      if (!retried && timeoutMs - (Date.now() - started) > 15_000 && !race.aborted) {
+        retried = true;
+        console.error('gemini busy, retrying', model, res.status);
+        await new Promise((r) => setTimeout(r, 1500));
+        i -= 1;
+        continue;
+      }
+      throw new GeminiSkip('busy', `${model} busy ${res.status}`);
+    }
     if (res.status === 404) throw new GeminiSkip('missing', `${model} not found`);
     if (!res.ok) throw new Error(`Gemini ${model} ${res.status}: ${(await res.text()).slice(0, 300)}`);
     geminiConfigIndex[model] = i;
@@ -190,7 +203,7 @@ async function askGemini(apiKey: string, parts: unknown[], m: typeof GEMINI_MODE
 }
 
 /**
- * Both models read the plan at the same time; the first good answer wins and the other request is
+ * The models read the plan at the same time; the first good answer wins and the other requests are
  * cancelled. On the free tier one model is often much slower than the other at a given moment.
  */
 async function readWithGemini(apiKey: string, image: string, userText: string) {
