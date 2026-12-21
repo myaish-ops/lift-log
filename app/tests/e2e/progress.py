@@ -56,9 +56,11 @@ with sync_playwright() as p:
     rows = pg.locator('.mb-row[role=row]').all_inner_texts()
     check(any(r.startswith('Chest') for r in rows), 'Chest listed under sets per muscle')
     check(pg.get_by_text('Not counted (muscles unknown): Chest fly.').is_visible(), 'Chest fly flagged as unknown muscles')
-    chest_before = pg.locator('.mb-row', has=pg.get_by_role('rowheader', name=re.compile('^Chest'))).locator('.mb-val').inner_text().split(',')[0].strip()
     pg.get_by_role('tab', name='Last week').click()
     check(pg.get_by_role('tab', name='Last week').get_attribute('aria-selected') == 'true', 'can switch to last week')
+    # Last week always holds full training days, whatever day the test runs on.
+    chest_row = lambda: pg.locator('.mb-row', has=pg.get_by_role('rowheader', name=re.compile('^Chest'))).locator('.mb-val').inner_text().split(',')[0].strip()
+    chest_before = chest_row()
     pg.get_by_role('tab', name='This week').click()
 
     # Exercise page: chart, table, records
@@ -118,7 +120,9 @@ with sync_playwright() as p:
     expect(pg.get_by_role('heading', name='Your lifts')).to_be_visible()
     check(pg.get_by_role('link', name=re.compile('^Chest fly')).count() == 0, 'Chest fly no longer listed on its own')
     check(pg.get_by_text('Not counted (muscles unknown)').count() == 0, 'Chest fly sets now count for chest')
-    chest_after = pg.locator('.mb-row', has=pg.get_by_role('rowheader', name=re.compile('^Chest'))).locator('.mb-val').inner_text().split(',')[0].strip()
+    pg.get_by_role('tab', name='Last week').click()
+    chest_after = chest_row()
+    pg.get_by_role('tab', name='This week').click()
     check(float(chest_after) > float(chest_before), f'chest sets went up after combining ({chest_before} → {chest_after})')
     # The link is a synced setting, so it goes in backups too
     keys = pg.evaluate("""() => new Promise(r => { const q = indexedDB.open('liftlog'); q.onsuccess = () => {

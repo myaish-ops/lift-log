@@ -2,6 +2,7 @@
 // the share sheet (Instagram, Messages, Save Image…) or downloads on a computer.
 // Look: bold numbers, clean layout, the person's accent colour.
 import { saveFile } from './saveFile.js';
+import { FRONT, BACK, BASE } from '../ui/bodyShapes.js';
 
 const W = 1080;
 const H = 1920;
@@ -98,6 +99,14 @@ function fit(g, text, x, y, maxW) {
   g.fillText(`${t}…`, x, y);
 }
 
+/** Sets the largest bold font, from `max` down to `min`, at which `text` fits in `maxW`; returns the size. */
+function sizeToFit(g, text, maxW, max, min) {
+  let size = max;
+  font(g, size, 800);
+  while (size > min && g.measureText(text).width > maxW) { size -= 2; font(g, size, 800); }
+  return size;
+}
+
 /** A big number with its unit and a small label under it. */
 function bigStat(g, x, y, value, unit, label, size = 132) {
   font(g, size, 800);
@@ -114,19 +123,33 @@ function bigStat(g, x, y, value, unit, label, size = 132) {
   g.fillText(label.toUpperCase(), x, y + 58);
 }
 
-function footer(g, accent) {
+/** The foot of a card: the person's name or handle if they set one, then "Tracked with Lift Log". */
+function footer(g, accent, handle = '') {
   g.fillStyle = hexA(accent, 0.9);
   g.fillRect(M, H - 150, 56, 6);
+  let x = M;
+  const name = String(handle ?? '').trim();
+  if (name) {
+    font(g, 32, 800);
+    g.fillStyle = INK;
+    fit(g, name, x, H - 96, (W - 2 * M) * 0.55);
+    x += Math.min(g.measureText(name).width, (W - 2 * M) * 0.55) + 22;
+    font(g, 30, 600);
+    g.fillStyle = HINT;
+    g.fillText('·', x, H - 96);
+    x += 30;
+  }
   font(g, 30, 600);
   g.fillStyle = HINT;
-  g.fillText('Tracked with Lift Log', M, H - 96);
+  g.fillText('Tracked with Lift Log', x, H - 96);
 }
 
 const toBlob = (c) => new Promise((res) => c.toBlob(res, 'image/png'));
 
 /**
  * @param {{ dayName: string, date: string, sets: number, volumeKg: number, minutes: number|null,
- *   lines: {name: string, sets: string, loads?: number[]}[], records: {label: string, value: string, name: string}[] }} w
+ *   lines: {name: string, sets: string, loads?: number[]}[], records: {label: string, value: string, name: string}[],
+ *   handle?: string }} w
  */
 export async function drawWorkoutCard(w) {
   await document.fonts?.ready;
@@ -223,7 +246,7 @@ export async function drawWorkoutCard(w) {
     g.fillStyle = MUTED;
     g.fillText(`+ ${lines.length - shown.length} more`, M, y + 50);
   }
-  footer(g, accent);
+  footer(g, accent, w.handle);
   return c;
 }
 
@@ -256,8 +279,70 @@ function smooth(g, pts) {
   }
 }
 
+/** One body view (front or back) at x, y, `scale` times its 100 × 210 drawing. */
+function bodyView(g, map, roles, accent, x, y, scale) {
+  const draw = (sh) => {
+    g.beginPath();
+    if (sh.t === 'ellipse') g.ellipse(sh.cx, sh.cy, sh.rx, sh.ry, 0, 0, Math.PI * 2);
+    else if (sh.t === 'rect') { roundRect(g, sh.x, sh.y, sh.w, sh.h, Math.min(sh.r, sh.w / 2, sh.h / 2)); }
+    else if (sh.t === 'poly') {
+      const p = sh.pts.split(/\s+/).map((xy) => xy.split(',').map(Number));
+      g.moveTo(p[0][0], p[0][1]);
+      for (const [px, py] of p.slice(1)) g.lineTo(px, py);
+      g.closePath();
+    }
+    if (sh.t === 'path') g.fill(new Path2D(sh.d)); else g.fill();
+  };
+  g.save();
+  g.translate(x, y);
+  g.scale(scale, scale);
+  g.fillStyle = 'rgba(255,255,255,0.12)';
+  BASE.forEach(draw);
+  for (const [m, shapes] of Object.entries(map)) {
+    const role = roles[m];
+    if (role === 'primary') { g.shadowColor = hexA(accent, 0.7); g.shadowBlur = 6; } else g.shadowBlur = 0;
+    g.fillStyle = role === 'primary' ? accent : role === 'secondary' ? hexA(accent, 0.55) : 'rgba(255,255,255,0.16)';
+    shapes.forEach(draw);
+  }
+  g.restore();
+}
+
+const DAY = 86_400_000;
+/** "9 weeks", "12 days", "4 months" between two dates. */
+function span(from, to) {
+  const days = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / DAY));
+  if (days < 14) return `${days} ${days === 1 ? 'day' : 'days'}`;
+  const weeks = Math.round(days / 7);
+  if (weeks <= 20) return `${weeks} weeks`;
+  return `${Math.round(days / 30.4)} months`;
+}
+
 /**
- * @param {{ name: string, title: string, unit: string, points: {date: string, value: number}[], best: string, lowerIsBetter?: boolean }} l
+ * The headline under the lift's name, from its chart points.
+ * @returns {{ text: string, newBest: boolean }}
+ */
+export function milestoneOf(points, unit, lowerIsBetter = false) {
+  const r1 = (n) => Math.round(n * 10) / 10;
+  if (points.length === 0) return { text: '', newBest: false };
+  const first = points[0];
+  const last = points.at(-1);
+  const earlier = points.slice(0, -1).map((p) => p.value);
+  const newBest = earlier.length > 0 && (lowerIsBetter ? last.value < Math.min(...earlier) : last.value > Math.max(...earlier));
+  if (points.length === 1) return { text: 'First workout logged', newBest: false };
+  const diff = r1(last.value - first.value);
+  const better = lowerIsBetter ? diff < 0 : diff > 0;
+  if (better) {
+    const amount = `${diff > 0 ? '+' : '−'}${Math.abs(diff)} ${unit}`;
+    return { text: `${lowerIsBetter ? `${amount} assistance` : amount} in ${span(first.date, last.date)}`, newBest };
+  }
+  if (diff === 0) return { text: `Holding steady at ${r1(last.value)} ${unit}`, newBest };
+  return { text: `${points.length} workouts logged`, newBest };
+}
+
+/**
+ * @param {{ name: string, title: string, unit: string, points: {date: string, value: number}[], lowerIsBetter?: boolean,
+ *   muscles?: Record<string, 'primary'|'secondary'>, muscleNames?: string[],
+ *   records?: {label: string, value: string}[], handle?: string }} l
  */
 export async function drawLiftCard(l) {
   await document.fonts?.ready;
@@ -268,38 +353,66 @@ export async function drawLiftCard(l) {
   const first = pts[0];
   const last = pts.at(-1);
   const r1 = (n) => Math.round(n * 10) / 10;
+  const muscles = l.muscles ?? {};
+  const hasBody = Object.keys(muscles).length > 0;
 
+  // Kicker: PROGRESS · the main muscles.
   font(g, 34, 700);
   g.fillStyle = accent;
-  g.fillText('PROGRESS', M, 300);
-  font(g, 96, 800);
+  fit(g, ['PROGRESS', ...(l.muscleNames ?? []).slice(0, 3).map((n) => n.toUpperCase())].join('  ·  '), M, 290, W - 2 * M);
+  font(g, 92, 800);
   g.fillStyle = INK;
-  let y = wrap(g, l.name, M, 404, W - 2 * M, 104, 2);
+  let y = wrap(g, l.name, M, 392, W - 2 * M, 100, 2);
 
-  // Now, and the change since the first workout.
-  y += 230;
-  bigStat(g, M, y, String(r1(last.value)), l.unit, l.title, 168);
-  const diff = r1(last.value - first.value);
-  if (pts.length > 1 && diff !== 0) {
+  // Milestone headline, with a "new best" tag beside it when the last workout was the best yet.
+  const ms = milestoneOf(pts, l.unit, l.lowerIsBetter);
+  y += 92;
+  font(g, 52, 800);
+  g.fillStyle = accent;
+  let tagX = M;
+  if (ms.text) {
+    const room = W - 2 * M - (ms.newBest ? 250 : 0);
+    fit(g, ms.text, M, y, room);
+    tagX = M + Math.min(g.measureText(ms.text).width, room) + 24;
+  }
+  if (ms.newBest) {
+    font(g, 28, 800);
+    const tag = '★ NEW BEST';
+    const tw = g.measureText(tag).width + 36;
+    roundRect(g, tagX, y - 42, tw, 50, 25);
+    g.fillStyle = GOOD;
+    g.fill();
+    g.fillStyle = '#0b1a12';
+    g.fillText(tag, tagX + 18, y - 8);
+  }
+
+  // Now, with the change since the first workout as a percentage.
+  y += 210;
+  bigStat(g, M, y, String(r1(last.value)), l.unit, l.title, 150);
+  const diff = last.value - first.value;
+  if (pts.length > 1 && diff !== 0 && first.value !== 0) {
     const better = l.lowerIsBetter ? diff < 0 : diff > 0;
-    const txt = `${diff > 0 ? '+' : '−'}${Math.abs(diff)} ${l.unit}`;
+    const pct = Math.round(Math.abs(diff / first.value) * 100);
+    const txt = `${diff > 0 ? '▲' : '▼'} ${pct}%`;
     font(g, 44, 800);
     const pw = g.measureText(txt).width + 56;
     const px = W - M - pw;
-    roundRect(g, px, y - 108, pw, 76, 38);
+    roundRect(g, px, y - 100, pw, 76, 38);
     g.fillStyle = better ? GOOD : '#f2a285';
     g.fill();
     g.fillStyle = better ? '#0b1a12' : '#2a1409';
-    g.fillText(txt, px + 28, y - 54);
+    g.fillText(txt, px + 28, y - 46);
     font(g, 30, 600);
     g.fillStyle = MUTED;
     const since = `since ${shortDate(first.date)}`;
-    g.fillText(since, W - M - g.measureText(since).width, y + 2);
+    g.fillText(since, W - M - g.measureText(since).width, y + 10);
   }
 
-  // The chart.
-  const top = y + 170;
-  const bottom = H - 460;
+  // The bottom panel (body figure and records) sits above the footer; the chart fills the space between.
+  const panelH = hasBody ? 420 : 250;
+  const panelTop = H - 190 - panelH;
+  const top = y + 130;
+  const bottom = panelTop - 110;
   const left = M;
   const right = W - M;
   const vals = pts.map((p) => p.value);
@@ -319,7 +432,6 @@ export async function drawLiftCard(l) {
   for (let k = 0; k <= 4; k += 1) { const gy = top + ((bottom - top) * k) / 4; g.beginPath(); g.moveTo(left, gy); g.lineTo(right, gy); g.stroke(); }
 
   if (xy.length > 1) {
-    // Fill under the line.
     g.beginPath();
     smooth(g, xy);
     g.lineTo(xy.at(-1)[0], bottom);
@@ -330,7 +442,6 @@ export async function drawLiftCard(l) {
     fill.addColorStop(1, hexA(accent, 0));
     g.fillStyle = fill;
     g.fill();
-    // The line, with a glow.
     g.save();
     g.shadowColor = hexA(accent, 0.8);
     g.shadowBlur = 36;
@@ -343,32 +454,69 @@ export async function drawLiftCard(l) {
     g.stroke();
     g.restore();
   }
-  // End points.
   const dot = ([px, py], r) => { g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fill(); };
   g.fillStyle = '#0b0d0c'; dot(xy.at(-1), 22);
   g.fillStyle = accent; dot(xy.at(-1), 14);
   if (xy.length > 1) { g.fillStyle = MUTED; dot(xy[0], 9); }
 
-  // Start and end labels under the chart.
   font(g, 30, 600);
   g.fillStyle = MUTED;
-  g.fillText(shortDate(first.date), left, bottom + 54);
+  g.fillText(shortDate(first.date), left, bottom + 52);
   const endLabel = shortDate(last.date);
-  g.fillText(endLabel, right - g.measureText(endLabel).width, bottom + 54);
+  g.fillText(endLabel, right - g.measureText(endLabel).width, bottom + 52);
 
-  // Small stats row.
-  const sy = bottom + 190;
-  const cols = [[String(pts.length), 'Workouts'], [l.best, 'Best'], [`${r1(first.value)} ${l.unit}`, 'First']];
-  const cw = (W - 2 * M) / 3;
-  cols.forEach(([v, lab], i) => {
-    font(g, 52, 800);
-    g.fillStyle = INK;
-    fit(g, v, M + i * cw, sy, cw - 24);
-    font(g, 28, 600);
-    g.fillStyle = MUTED;
-    g.fillText(lab.toUpperCase(), M + i * cw, sy + 48);
-  });
-  footer(g, accent);
+  // Bottom panel.
+  roundRect(g, M - 8, panelTop, W - 2 * M + 16, panelH, 40);
+  g.fillStyle = 'rgba(255,255,255,0.035)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.08)';
+  g.lineWidth = 2;
+  g.stroke();
+
+  const records = (l.records ?? []).slice(0, 3);
+  let rx = M + 32;
+  let rw = W - 2 * M - 64;
+  if (hasBody) {
+    // Front and back, side by side, with a small key.
+    const scale = 1.62;
+    const bw = 100 * scale;
+    const by = panelTop + (panelH - 210 * scale) / 2 + 6;
+    bodyView(g, FRONT, muscles, accent, M + 20, by, scale);
+    bodyView(g, BACK, muscles, accent, M + 20 + bw + 6, by, scale);
+    rx = M + 20 + 2 * bw + 56;
+    rw = W - M - 32 - rx;
+    g.fillStyle = 'rgba(255,255,255,0.08)';
+    g.fillRect(rx - 26, panelTop + 40, 2, panelH - 80);
+  }
+  if (records.length) {
+    if (hasBody) {
+      // Stacked: label over value.
+      const rowH = (panelH - 70) / records.length;
+      records.forEach((r, i) => {
+        const ty = panelTop + 36 + i * rowH;
+        font(g, 26, 700);
+        g.fillStyle = MUTED;
+        fit(g, r.label.toUpperCase(), rx, ty + 30, rw);
+        sizeToFit(g, r.value, rw, 54, 36);
+        g.fillStyle = INK;
+        g.fillText(r.value, rx, ty + 88);
+      });
+    } else {
+      // Side by side across the panel.
+      const cw = rw / records.length;
+      // One size for the row, so the three values line up.
+      const size = Math.min(...records.map((r) => sizeToFit(g, r.value, cw - 24, 60, 34)));
+      records.forEach((r, i) => {
+        font(g, size, 800);
+        g.fillStyle = INK;
+        fit(g, r.value, rx + i * cw, panelTop + panelH / 2 + 10, cw - 24);
+        font(g, 26, 700);
+        g.fillStyle = MUTED;
+        fit(g, r.label.toUpperCase(), rx + i * cw, panelTop + panelH / 2 + 56, cw - 24);
+      });
+    }
+  }
+  footer(g, accent, l.handle);
   return c;
 }
 

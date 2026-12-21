@@ -63,7 +63,8 @@ with sync_playwright() as p:
     top, bottom, h = bar_box()
     check(abs(bottom - h) < 1, f'tab bar on the bottom edge ({bottom} of {h})')
     pg.locator('[aria-label="Your plans"] .link-card').first.click()
-    pg.wait_for_function("() => location.hash.startsWith('#/plan/') && document.querySelector('main').scrollHeight > 1000")
+    # Wait for the plan screen itself (the Plans list is tall too, so height alone isn't enough).
+    pg.wait_for_function("() => location.hash.startsWith('#/plan/') && document.querySelector('main h1')?.textContent !== 'Plans' && document.querySelector('main').scrollHeight > 1000")
     scrolled = pg.evaluate("() => { const m = document.querySelector('main'); m.scrollTop = 99999; return m.scrollTop; }")
     check(scrolled > 200, f'plan screen scrolls inside the app ({scrolled}px)')
     pg.wait_for_timeout(200)

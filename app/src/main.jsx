@@ -6,10 +6,12 @@ import { startTheme } from './lib/theme.js';
 import { startSync } from './data/sync.js';
 import { finishRedirectSignIn } from './data/cloud.js';
 import { ACCOUNTS_ENABLED } from './config.js';
+import { refreshHistoryKeys } from './data/db.js';
 import './styles/tokens.css';
 import './styles/base.css';
 
 startTheme();
+refreshHistoryKeys().catch((e) => console.error('[liftlog] history keys', e));
 render(<App />, document.getElementById('app'));
 startViewportFit();
 startUpdates();

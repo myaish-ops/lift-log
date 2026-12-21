@@ -151,7 +151,7 @@ export function minutesBetween(start, end) {
  * Each lift you've logged, most recently done first:
  * { key, name, kind, workouts, lastDate, exposures: [{ date, sessionId, lightDay, kind, sets }] }
  */
-export function liftsFrom(training) {
+export function liftsFrom(training, custom = []) {
   const by = new Map();
   for (const s of training) {
     for (const ex of s.exercises) {
@@ -167,7 +167,8 @@ export function liftsFrom(training) {
     }
   }
   return [...by.values()]
-    .map(({ own, ...l }) => ({ ...l, names: [...l.names], workouts: l.exposures.length, lastDate: l.exposures.at(-1).date }))
+    // Combined into a library lift you haven't logged by that name: show the library name.
+    .map(({ own, ...l }) => ({ ...l, name: own ? l.name : liftFor(l.key, custom)?.name ?? l.name, names: [...l.names], workouts: l.exposures.length, lastDate: l.exposures.at(-1).date }))
     .sort((a, b) => (a.lastDate < b.lastDate ? 1 : a.lastDate > b.lastDate ? -1 : b.workouts - a.workouts));
 }
 

@@ -121,9 +121,39 @@ export function Plans() {
           </select>
           <span class="field-hint">Used by the plate helper on barbell lifts.</span>
         </label>
+        <ShareName />
         <AppVersion />
       </section>
     </main>
+  );
+}
+
+/** Optional name or @handle printed at the foot of share pictures. Saved when you leave the box. */
+function ShareName() {
+  const saved = useLive(async () => (await getMeta('shareName')) ?? '');
+  const [text, setText] = useState(null);
+  if (saved === undefined) return null;
+  const value = text ?? saved;
+  const save = () => {
+    const clean = value.trim().slice(0, 30);
+    if (clean !== saved) setMeta('shareName', clean);
+    setText(null);
+  };
+  return (
+    <label class="field">
+      <span class="field-label">Name on share pictures</span>
+      <input
+        class="text-input"
+        value={value}
+        maxLength={30}
+        placeholder="Optional, e.g. @yourhandle"
+        autocomplete="off"
+        onInput={(e) => setText(e.currentTarget.value)}
+        onBlur={save}
+        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+      />
+      <span class="field-hint">Shown at the bottom of workout and progress pictures. Leave empty for none.</span>
+    </label>
   );
 }
 

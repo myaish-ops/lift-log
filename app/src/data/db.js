@@ -1,7 +1,7 @@
 // The on-device database (IndexedDB via Dexie). Everything is saved here first,
 // so logging works with no signal. Cloud sync arrives in Stage 4.
 import Dexie from 'dexie';
-import { matchExercise, historyKey } from './library.js';
+import { matchExercise, historyKey, LIBRARY_VERSION } from './library.js';
 import { setPlan } from '../domain/pyramid.js';
 
 export const db = new Dexie('liftlog');
@@ -55,6 +55,24 @@ db.sessionExercises.hook('updating', (mods, _pk, obj) => {
   const key = historyKey({ ...obj, ...mods });
   return key === obj.historyKey ? undefined : { historyKey: key };
 });
+
+/**
+ * When the app learns new lift names, workouts saved earlier are matched again once, so a lift that
+ * was "unknown" joins its library history. Only keys that change are written.
+ * @returns {Promise<number>} how many exercises changed
+ */
+export async function refreshHistoryKeys() {
+  if ((await getMeta('libraryVersion')) === LIBRARY_VERSION) return 0;
+  let changed = 0;
+  await db.transaction('rw', db.sessionExercises, db.meta, async () => {
+    await db.sessionExercises.toCollection().modify((row) => {
+      const key = historyKey(row);
+      if (key !== row.historyKey) { row.historyKey = key; changed += 1; }
+    });
+    await db.meta.put({ key: 'libraryVersion', value: LIBRARY_VERSION });
+  });
+  return changed;
+}
 
 export function newId() {
   if (globalThis.crypto?.randomUUID) return crypto.randomUUID();

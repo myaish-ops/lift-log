@@ -32,7 +32,7 @@ const RAW = [
   // ---- chest
   ['Barbell bench press', 'weighted', 'barbell', 'chest', 'front_delts triceps', ['bench press', 'flat bench press', 'flat barbell bench press']],
   ['Incline barbell press', 'weighted', 'barbell', 'chest', 'front_delts triceps', ['incline bench press', 'incline barbell bench press']],
-  ['Decline barbell press', 'weighted', 'barbell', 'chest', 'triceps', ['decline bench press']],
+  ['Decline barbell press', 'weighted', 'barbell', 'chest', 'triceps', ['decline bench press', 'decline press', 'decline bench']],
   ['Close-grip bench press', 'weighted', 'barbell', 'triceps chest', 'front_delts', ['close grip bench']],
   ['Flat dumbbell bench press', 'weighted', 'dumbbell', 'chest', 'front_delts triceps', ['dumbbell bench press', 'db bench press', 'flat dumbbell press', 'dumbbell press']],
   ['Incline dumbbell press', 'weighted', 'dumbbell', 'chest', 'front_delts triceps', ['incline db press', 'incline dumbbell bench press']],
@@ -114,7 +114,7 @@ const RAW = [
   ['Reverse curl', 'weighted', 'ez-bar', 'forearms biceps', '', ['reverse grip curl', 'reverse grip ez bar curl', 'ez bar reverse curl', 'reverse ez bar curl']],
   ['Wrist curl', 'weighted', 'dumbbell', 'forearms', '', []],
   ['Rope triceps pushdown', 'weighted', 'cable', 'triceps', '', ['rope pushdown', 'triceps rope pushdown', 'rope tricep pushdown', 'rope triceps extension', 'rope tricep extension', 'rope extension']],
-  ['Triceps pushdown', 'weighted', 'cable', 'triceps', '', ['tricep pushdown', 'bar pushdown', 'cable pushdown', 'v bar pushdown', 'pushdown', 'push down']],
+  ['Triceps pushdown', 'weighted', 'cable', 'triceps', '', ['tricep pushdown', 'bar pushdown', 'cable pushdown', 'v bar pushdown', 'pushdown', 'push down', 'single arm pushdown', 'single arm triceps pushdown', 'one arm pushdown', 'one arm triceps pushdown', 'single arm cable pushdown']],
   ['Overhead rope triceps extension', 'weighted', 'cable', 'triceps', '', ['overhead cable triceps extension', 'overhead rope extension', 'overhead tricep extension']],
   ['Overhead dumbbell triceps extension', 'weighted', 'dumbbell', 'triceps', '', ['dumbbell overhead extension', 'seated overhead triceps extension']],
   ['Skull crusher', 'weighted', 'ez-bar', 'triceps', '', ['skullcrusher', 'lying triceps extension', 'ez bar skull crusher']],
@@ -222,6 +222,13 @@ export function normName(name) {
 }
 
 const slug = (name) => normName(name).replace(/ /g, '-');
+
+/** Changes whenever a lift, name or alias changes, so stored history keys can be matched again. */
+export const LIBRARY_VERSION = (() => {
+  let h = 5381;
+  for (const ch of JSON.stringify(RAW)) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h.toString(36);
+})();
 
 export const LIBRARY = RAW.map(([name, kind, equipment, primary, secondary, aliases]) => ({
   key: slug(name),

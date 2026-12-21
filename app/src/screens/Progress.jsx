@@ -9,13 +9,14 @@ import {
 } from '../data/progress.js';
 import { muscleSetsByWeek, totalsByPeriod } from '../domain/analytics.js';
 import { bestsOf } from '../domain/records.js';
-import { countedSets, summarize } from '../domain/sets.js';
+import { countedSets, summarize, fmtKg } from '../domain/sets.js';
 import { weekStartOf, addDays, localDateOf } from '../domain/dates.js';
 import { LineChart } from '../ui/LineChart.jsx';
 import { CountUp } from '../ui/CountUp.jsx';
 import { BodyMap } from '../ui/BodyMap.jsx';
 import { drawLiftCard, shareCard } from '../lib/shareCard.js';
 import { Icon } from '../ui/Icon.jsx';
+import { ExercisePicker } from '../ui/ExercisePicker.jsx';
 import { href, go } from '../router.js';
 
 export const SET_TARGET = { min: 10, max: 20 };
@@ -110,9 +111,11 @@ export function Progress() {
   const rows = Object.keys(MUSCLES).filter((m) => recent.has(m) || tally.has(m)).map((m) => ({ muscle: m, sets: round1(tally.get(m) ?? 0) }));
   const notTrained = Object.keys(MUSCLES).filter((m) => !rows.some((r) => r.muscle === m));
   const unmatched = new Set();
-  for (const s of training) for (const ex of s.exercises) if (muscleMap.get(ex.exerciseId)?.length === 0 && countedSets(ex).length) unmatched.add(ex.name);
+  // Lifts the app doesn't know. Known cardio (a treadmill walk) works no muscles on purpose.
+  const knownCardio = (id) => ['time', 'distance'].includes(liftFor(id, custom)?.kind);
+  for (const s of training) for (const ex of s.exercises) if (muscleMap.get(ex.exerciseId)?.length === 0 && !knownCardio(ex.exerciseId) && countedSets(ex).length) unmatched.add(ex.name);
 
-  const lifts = liftsFrom(training);
+  const lifts = liftsFrom(training, custom);
   const [mins, minsUnit] = hm(minutesByWeek.get(thisWeek) ?? 0);
 
   return (
@@ -230,15 +233,43 @@ function MuscleBars({ rows }) {
 
 // ---------- one exercise ----------
 
+/** Up to three records for the share picture, by how the lift is logged. */
+function cardRecords(lift, bests, bestVolume) {
+  const sets = lift.exposures.flatMap((e) => countedSets(e));
+  const out = [];
+  const most = (f) => Math.max(0, ...sets.map((x) => x[f] ?? 0));
+  if (lift.kind === 'weighted') {
+    const top = sets.filter((x) => x.loadKg != null).sort((a, b) => (b.loadKg - a.loadKg) || (b.reps - a.reps))[0];
+    if (top) out.push({ label: 'Heaviest set', value: `${fmtKg(top.loadKg)} kg × ${top.reps}` });
+    if (bests.e1rm !== null) out.push({ label: 'Best est. max', value: `${round1(bests.e1rm)} kg` });
+    if (bestVolume > 0) out.push({ label: 'Best workout', value: `${kg(bestVolume)} kg` });
+  } else if (lift.kind === 'bodyweight') {
+    out.push({ label: 'Most reps in a set', value: String(most('reps')) });
+    const bestTotal = Math.max(0, ...lift.exposures.map((e) => countedSets(e).reduce((t, x) => t + (x.reps ?? 0), 0)));
+    if (bestTotal) out.push({ label: 'Most reps in a workout', value: String(bestTotal) });
+  } else if (lift.kind === 'assisted') {
+    if (bests.heaviest !== null) out.push({ label: 'Least assistance', value: `${fmtKg(bests.heaviest)} kg` });
+    out.push({ label: 'Most reps in a set', value: String(most('reps')) });
+  } else if (lift.kind === 'time' && bests.duration !== null) {
+    out.push({ label: 'Longest', value: bests.duration <= 180 ? `${bests.duration} s` : `${round1(bests.duration / 60)} min` });
+  } else if (lift.kind === 'distance' && bests.distance !== null) {
+    out.push({ label: 'Longest', value: `${bests.distance} m` });
+  }
+  out.push({ label: 'Workouts', value: String(lift.workouts) });
+  return out.slice(0, 3);
+}
+
 export function ExerciseProgress({ id }) {
   const data = useLive(async () => ({ ...(await loadAll()), links: await getLinks() }), []);
   const [metric, setMetric] = useState(null);
   const [linking, setLinking] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [picking, setPicking] = useState(false);
+  const [pickNote, setPickNote] = useState('');
   if (data === undefined) return <main class="screen" aria-busy="true" />;
   const { training, custom, links } = data;
   const key = resolveKey(id, links);
-  const lifts = liftsFrom(training);
+  const lifts = liftsFrom(training, custom);
   const lift = lifts.find((l) => l.key === key);
   if (!lift) {
     return (
@@ -263,7 +294,7 @@ export function ExerciseProgress({ id }) {
   return (
     <main class="screen">
       <Header kicker={muscles.length ? muscles.join(' · ') : 'Exercise'} title={lift.name} back={href('progress')} />
-      {lift.names.length > 1 && <p class="muted small">Also logged as: {lift.names.filter((n) => n !== lift.name).join(', ')}.</p>}
+      {lift.names.some((n) => n !== lift.name) && <p class="muted small">Also logged as: {lift.names.filter((n) => n !== lift.name).join(', ')}.</p>}
 
       <section class="card stack-4" aria-labelledby="trend-h">
         <div class="row-between head-row">
@@ -283,8 +314,12 @@ export function ExerciseProgress({ id }) {
         {tr.lowerIsBetter && <p class="muted tiny">Less assistance is better.</p>}
         {tr.points.length > 0 && (
           <button class="btn-secondary" onClick={async () => {
-            const best = tr.lowerIsBetter ? Math.min(...tr.points.map((p) => p.value)) : Math.max(...tr.points.map((p) => p.value));
-            const card = await drawLiftCard({ name: lift.name, title: tr.title, unit: tr.unit, points: tr.points, best: `${round1(best)} ${tr.unit}`, lowerIsBetter: tr.lowerIsBetter });
+            const roles = Object.fromEntries(musclesFor(key, custom).map((m) => [m.muscle, m.role]));
+            const card = await drawLiftCard({
+              name: lift.name, title: tr.title, unit: tr.unit, points: tr.points, lowerIsBetter: tr.lowerIsBetter,
+              muscles: roles, muscleNames: muscles, records: cardRecords(lift, bests, bestVolume),
+              handle: (await getMeta('shareName')) ?? '',
+            });
             await shareCard(card, `Lift Log ${lift.name} progress.png`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' '));
           }}><Icon name="upload" size={16} />Share progress</button>
         )}
@@ -349,20 +384,41 @@ export function ExerciseProgress({ id }) {
             </div>
           </div>
         ) : linking ? (
-          others.length === 0 ? <p class="muted small">You haven't logged any other exercise yet.</p> : (
-            <div class="list" role="list" aria-label="Your other lifts">
-              {others.map((o) => (
-                <button key={o.key} role="listitem" class="choice" onClick={() => setConfirm(o)}>
-                  <span class="choice-name">{o.name}</span>
-                  <span class="muted small">{o.workouts} {o.workouts === 1 ? 'workout' : 'workouts'} · last {fmtDay(o.lastDate)}</span>
-                </button>
-              ))}
-            </div>
-          )
+          <div class="stack-3">
+            {others.length > 0 && (
+              <>
+                <h3 class="sheet-section">Your lifts</h3>
+                <div class="list" role="list" aria-label="Your other lifts">
+                  {others.map((o) => (
+                    <button key={o.key} role="listitem" class="choice" onClick={() => setConfirm(o)}>
+                      <span class="choice-name">{o.name}</span>
+                      <span class="muted small">{o.workouts} {o.workouts === 1 ? 'workout' : 'workouts'} · last {fmtDay(o.lastDate)}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <button class="btn-secondary" onClick={() => { setPickNote(''); setPicking(true); }}><Icon name="search" size={16} />Search all exercises</button>
+            {pickNote && <p class="muted small" role="status">{pickNote}</p>}
+            <button class="btn-small" onClick={() => setLinking(false)}>Cancel</button>
+          </div>
         ) : (
           <button class="btn-secondary" onClick={() => setLinking(true)}><Icon name="link" size={16} />Same as…</button>
         )}
       </section>
+      {picking && (
+        <ExercisePicker
+          title="Same as which lift?"
+          note={`Pick the lift "${lift.name}" really is. Its sets will count for that lift's muscles.`}
+          onClose={() => setPicking(false)}
+          onPick={(ex) => {
+            setPicking(false);
+            const target = `k:${ex.key}`;
+            if (resolveKey(target, links) === key) { setPickNote(`"${lift.name}" is already ${ex.name}.`); return; }
+            setConfirm({ key: target, name: ex.name });
+          }}
+        />
+      )}
     </main>
   );
 }

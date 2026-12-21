@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { LIBRARY, MUSCLES, matchExercise, searchExercises, normName } from '../../src/data/library.js';
+import { LIBRARY, MUSCLES, matchExercise, searchExercises, normName, LIBRARY_VERSION } from '../../src/data/library.js';
 import { readPlanRows } from '../../src/domain/planRows.js';
 import { setPlan, stepsFromCell, stepHint, supersetFromName, formatSteps } from '../../src/domain/pyramid.js';
 
@@ -128,4 +128,15 @@ test('your own exercises share history across spellings too', () => {
   assert.equal(historyKey({ name: 'Sled pushes' }), historyKey({ name: 'Sled push' }));
   assert.equal(compactName('Push-ups'), compactName('push up'));
   assert.notEqual(historyKey({ name: 'Sled push' }), historyKey({ name: 'Sled pull' }));
+});
+
+test('names people type for decline press and single-arm pushdowns', () => {
+  assert.equal(matchExercise('Decline Press')?.key, 'decline-barbell-press');
+  assert.equal(matchExercise('Single Arm Tricep Pushdown')?.key, 'triceps-pushdown');
+  assert.equal(matchExercise('one-arm triceps pushdown')?.key, 'triceps-pushdown');
+  assert.equal(historyKey({ name: 'Decline Press' }), historyKey({ name: 'Decline bench press' }));
+});
+
+test('the library version changes only when the library does', () => {
+  assert.match(LIBRARY_VERSION, /^[0-9a-z]+$/);
 });

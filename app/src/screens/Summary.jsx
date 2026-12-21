@@ -10,6 +10,7 @@ import { setsLine } from '../data/progress.js';
 import { CountUp } from '../ui/CountUp.jsx';
 import { drawWorkoutCard, shareCard } from '../lib/shareCard.js';
 import { useState } from 'preact/hooks';
+import { getMeta } from '../data/db.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const RECORD_NAMES = {
@@ -164,6 +165,7 @@ function ShareWorkout({ session, rows, records, sets, mins }) {
         minutes: mins,
         lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex), loads: r.counted.map((x) => (r.ex.kind === 'time' ? x.durationS : r.ex.kind === 'distance' ? x.distanceM : (x.loadKg || 1) * x.reps)) })),
         records: records.map((r) => ({ name: r.name, label: RECORD_NAMES[r.type].toLowerCase(), value: recordValue(r, r.value) })),
+        handle: (await getMeta('shareName')) ?? '',
       });
       await shareCard(card, fileName(`Lift Log ${session.localDate} ${session.dayName}`));
     } catch (e) { setError('The picture could not be made. Try again.'); console.error(e); }

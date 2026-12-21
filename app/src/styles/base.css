@@ -558,6 +558,8 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 
 /* "Same as…" choices fill the card. */
 .list[role="list"] > .choice { width: 100%; }
+/* Inside a card the "Same as…" list lines up with the buttons under it. */
+.card .stack-3 > .list[role="list"] { padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 /* Small phones: side-by-side buttons keep their words on one line. */
 @media (max-width: 360px) {
   .row-gap-8 > .btn-primary, .row-gap-8 > .btn-secondary { font-size: 15px; padding-left: 10px; padding-right: 10px; gap: 6px; min-width: 0; }
