@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights, gymPlates } from '../data/db.js';
 import { BarAsk } from '../ui/BarWeight.jsx';
@@ -406,8 +406,9 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
   const [msg, setMsg] = useState({ [a]: null, [b]: null, tick: null });
 
   // Each field follows its own saved value, so saving one never wipes what's being typed in the other.
-  useEffect(() => { setTa(toText(a, set[a], unit)); }, [set[a], unit]);
-  useEffect(() => { setTb(toText(b, set[b])); }, [set[b]]);
+  // Done before the screen is drawn, so it can never land on top of the next thing typed.
+  useLayoutEffect(() => { setTa(toText(a, set[a], unit)); }, [set[a], unit]);
+  useLayoutEffect(() => { setTb(toText(b, set[b])); }, [set[b]]);
   // The box is rewritten in the new unit, so a message about the old text goes too.
   useEffect(() => { if (a === 'loadKg') note(a, null); }, [unit]);
 

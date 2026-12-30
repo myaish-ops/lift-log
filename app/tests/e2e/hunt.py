@@ -63,8 +63,10 @@ with sync_playwright() as p:
     bench.get_by_role('button', name='Mark set 1 done').click()
     hr = pg.get_by_role('region', name='Hammer row')
     hr.get_by_role('button', name=re.compile('to lb')).click(); hr.get_by_label('Set 1 weight in pounds').fill('90'); hr.get_by_label('Set 1 reps').fill('10'); hr.get_by_role('button', name='Mark set 1 done').click()
-    pg.reload(); expect(hr.get_by_label('Set 1 weight in pounds')).to_have_value('90')
-    probe('per-exercise lb survives a reload, also for a lift the app does not know', True)
+    expect(hr.get_by_role('button', name=re.compile('Set 1 done'))).to_be_visible(); seen = hr.get_by_label('Set 1 weight in pounds').input_value()
+    probe('a weight typed straight after switching is kept', seen == '90', seen)
+    pg.reload(); expect(hr.get_by_label('Set 1 weight in pounds')).to_be_visible(); pg.wait_for_timeout(300)
+    probe('per-exercise lb survives a reload, also for a lift the app does not know', hr.get_by_label('Set 1 weight in pounds').input_value() == '90')
     pg.get_by_role('button', name='Finish').click(); pg.wait_for_url('**/#/summary/**')
     # CSV
     pg.goto(U + '/#/account')
