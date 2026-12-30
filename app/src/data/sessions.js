@@ -115,10 +115,15 @@ export const removeSet = (id) => db.sets.delete(id);
 export async function completeSet(id, values, restSeconds) {
   await db.sets.update(id, { ...values, completed: true, completedAt: nowIso() });
   if (!(restSeconds > 0)) return;
-  // No rest timer when correcting a finished workout.
-  const session = await db.sessions.get((await db.sets.get(id))?.sessionId ?? '');
-  if (session?.status === 'in_progress') await setMeta('rest', { endAt: Date.now() + restSeconds * 1000, totalS: restSeconds });
+  // No rest timer when correcting a finished workout, or when Finish was tapped just after the tick.
+  await db.transaction('rw', db.sessions, db.sets, db.meta, async () => {
+    const session = await db.sessions.get((await db.sets.get(id))?.sessionId ?? '');
+    if (session?.status === 'in_progress') await setMeta('rest', { endAt: Date.now() + restSeconds * 1000, totalS: restSeconds });
+  });
 }
+
+/** Whether any working set is ticked: asked of the saved data, which can be a moment ahead of the screen. */
+export const anySetDone = async (sessionId) => (await db.sets.where('sessionId').equals(sessionId).filter((s) => s.completed && s.kind === 'working').count()) > 0;
 
 export const uncompleteSet = (id) => db.sets.update(id, { completed: false, completedAt: null });
 

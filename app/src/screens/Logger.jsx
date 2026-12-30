@@ -3,7 +3,7 @@ import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights, gymPlates } from '../data/db.js';
 import { BarAsk } from '../ui/BarWeight.jsx';
 import {
-  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, addWarmups, finishSession, discardSession, swapExercise,
+  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, anySetDone, addWarmups, finishSession, discardSession, swapExercise,
   addExercise, moveExercise, setSkipped, removeExercise,
 } from '../data/sessions.js';
 import { formatSteps, stepHint } from '../domain/pyramid.js';
@@ -81,7 +81,7 @@ export function Logger({ id }) {
   });
 
   const finish = async () => {
-    if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (!editingPast && !confirmEmpty && done === 0 && !(await anySetDone(id))) { setConfirmEmpty(true); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (!editingPast) await finishSession(id);
     go('summary', id);
   };
