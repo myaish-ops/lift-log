@@ -13,7 +13,7 @@ import csv, json, os, re, sys, tempfile
 from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
-from fixtures import load_2027
+from fixtures import load_2027, pick_day
 from playwright.sync_api import sync_playwright, expect
 
 U = 'http://localhost:4184'
@@ -74,7 +74,7 @@ def do_workout(pg, when, week, *, variety=None, minutes=55):
     variety = variety or {}
     at(pg, when)
     pg.goto(U + '/#/today')
-    pg.get_by_role('button', name='Start workout').click()
+    pg.get_by_role('button', name=re.compile('Start workout|Do it (now|today)')).click()
     pg.wait_for_function("() => location.hash.startsWith('#/log/')")
     cards = pg.locator('section.card.exercise')
     expect(cards.first).to_be_visible()
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     # Resume after closing the app mid-workout
     at(pg, START + timedelta(days=10))
     pg.goto(U + '/#/today')
-    pg.get_by_role('button', name='Start workout').click()
+    pg.get_by_role('button', name=re.compile('Start workout|Do it (now|today)')).click()
     card = pg.locator('section.card.exercise').first
     card.get_by_label('Set 1 weight in kilograms').fill('30')
     card.get_by_label('Set 1 reps').fill('9')
@@ -171,11 +171,12 @@ with sync_playwright() as p:
     # Today: what to beat
     at(pg, START + timedelta(days=18))
     pg.goto(U + '/#/today')
-    expect(pg.get_by_role('button', name='Start workout')).to_be_visible()
+    expect(pg.get_by_role('button', name=re.compile('Start workout|Do it (now|today)'))).to_be_visible()
     try:
         expect(pg.get_by_text('What to beat today')).to_be_visible()
     except AssertionError:
         print('   today:', pg.locator('main').inner_text()[:600].replace('\n', ' / '))
+    pick_day(pg, 'Monday'); expect(pg.get_by_text('Last:').first).to_be_visible()
     today = pg.locator('main').inner_text()
     check('What to beat today' in today and 'Last:' in today, 'Today shows what to beat from last time')
 
