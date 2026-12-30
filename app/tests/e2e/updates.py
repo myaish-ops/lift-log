@@ -33,6 +33,13 @@ def copy_into(src, dst):
         shutil.rmtree(f) if os.path.isdir(f) else os.remove(f)
     for f in glob.glob(os.path.join(src, '*')):
         (shutil.copytree if os.path.isdir(f) else shutil.copy)(f, os.path.join(dst, os.path.basename(f)))
+    # Python's file server answers "not modified" for files dated in the same second, so give every
+    # release its own time (Netlify compares contents instead).
+    copy_into.release = getattr(copy_into, 'release', 0) + 10
+    when = time.time() - 10_000 + copy_into.release
+    for root, _, files in os.walk(dst):
+        for name in files:
+            os.utime(os.path.join(root, name), (when, when))
 
 
 def poll(pg, js, secs=20):
