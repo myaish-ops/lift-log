@@ -116,7 +116,7 @@ export function Today() {
       <section class="card">
         <div class="row-between">
           <h2 class="h2">This week</h2>
-          <div class="muted small">{weekCount} of {plan.days.length} sessions</div>
+          <div class="muted small">{weekCount > plan.days.length ? `${weekCount} sessions` : `${weekCount} of ${plan.days.length} sessions`}</div>
         </div>
         <div class="week">
           {weekDates.map((d, i) => (

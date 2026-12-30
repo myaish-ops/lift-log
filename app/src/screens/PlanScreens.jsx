@@ -337,6 +337,7 @@ export function PlanEditor({ id }) {
   const [state, setState] = useState(null); // { draft, issues, source }
   const [problems, setProblems] = useState([]);
   const [saving, setSaving] = useState(false);
+  const savingNow = useRef(false);
   const [picker, setPicker] = useState(null); // { day, index|null }
   const top = useRef(null);
 
@@ -398,6 +399,8 @@ export function PlanEditor({ id }) {
     const all = [...p, ...cellErrors];
     setProblems(all);
     if (all.length) { top.current?.scrollIntoView({ behavior: 'smooth' }); return; }
+    if (savingNow.current) return; // a double tap
+    savingNow.current = true;
     setSaving(true);
     try {
       // savePlan keeps only the plan's own fields, so screen-only ones (uid, typed text) drop away.
@@ -408,6 +411,7 @@ export function PlanEditor({ id }) {
       setProblems([e.message]);
       top.current?.scrollIntoView({ behavior: 'smooth' });
     } finally {
+      savingNow.current = false;
       setSaving(false);
     }
   };

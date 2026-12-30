@@ -191,6 +191,7 @@ function RestTimer() {
   useEffect(() => {
     if (rest && now >= rest.endAt && rang.current !== rest.endAt) {
       rang.current = rest.endAt;
+      if (now - rest.endAt > 15_000) return; // back from another app long after the rest ended
       getMeta('restSound').then((on) => {
         if (on === false) return;
         beep();
@@ -199,7 +200,7 @@ function RestTimer() {
     }
   }, [now, rest]);
 
-  if (!rest) return null;
+  if (!rest || now - rest.endAt > 10 * 60_000) return null;
   const left = Math.max(0, Math.ceil((rest.endAt - now) / 1000));
   const over = left === 0;
   const pct = Math.min(100, Math.max(0, 100 - (left / rest.totalS) * 100));

@@ -44,8 +44,9 @@ function gain(lift, month) {
 export function monthRecap(training, lifts, month, musclesOf) {
   const mine = training.filter((s) => monthOf(s.date) === month);
   const now = totals(mine);
+  // One per exercise per workout: a heavier set is often also a new estimated max and most volume.
   let records = 0;
-  for (const l of lifts) l.exposures.forEach((e, i) => { if (monthOf(e.date) === month) records += detectRecords(l.exposures.slice(0, i), e).length; });
+  for (const l of lifts) l.exposures.forEach((e, i) => { if (monthOf(e.date) === month && detectRecords(l.exposures.slice(0, i), e).length) records += 1; });
   const gains = lifts.map((l) => gain(l, month)).filter(Boolean).sort((a, b) => b.share - a.share);
   const tally = new Map();
   for (const s of mine) {

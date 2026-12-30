@@ -11,7 +11,12 @@ const nowIso = () => new Date().toISOString();
 export async function startSession(plan, day) {
   const sessionId = newId();
   const startedAt = nowIso();
-  await db.transaction('rw', db.sessions, db.sessionExercises, db.sets, async () => {
+  let open = null;
+  await db.transaction('rw', db.sessions, db.sessionExercises, db.sets, db.meta, async () => {
+    // One workout at a time: a double tap opens the one just started.
+    open = await db.sessions.where('status').equals('in_progress').first() ?? null;
+    if (open) return;
+    await setMeta('rest', null);
     await db.sessions.add({
       id: sessionId,
       planId: plan.id,
@@ -52,7 +57,7 @@ export async function startSession(plan, day) {
       }
     }
   });
-  return sessionId;
+  return open?.id ?? sessionId;
 }
 
 function blankSet(sessionExerciseId, sessionId, position, kind) {
@@ -99,7 +104,10 @@ export const removeSet = (id) => db.sets.delete(id);
 
 export async function completeSet(id, values, restSeconds) {
   await db.sets.update(id, { ...values, completed: true, completedAt: nowIso() });
-  if (restSeconds > 0) await setMeta('rest', { endAt: Date.now() + restSeconds * 1000, totalS: restSeconds });
+  if (!(restSeconds > 0)) return;
+  // No rest timer when correcting a finished workout.
+  const session = await db.sessions.get((await db.sets.get(id))?.sessionId ?? '');
+  if (session?.status === 'in_progress') await setMeta('rest', { endAt: Date.now() + restSeconds * 1000, totalS: restSeconds });
 }
 
 export const uncompleteSet = (id) => db.sets.update(id, { completed: false, completedAt: null });
