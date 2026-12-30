@@ -4,10 +4,13 @@ import { db, getMeta, setMeta, barWeights, gymPlates } from '../data/db.js';
 import { BarAsk } from '../ui/BarWeight.jsx';
 import {
   loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, addWarmups, finishSession, discardSession, swapExercise,
+  addExercise, moveExercise, setSkipped, removeExercise,
 } from '../data/sessions.js';
 import { formatSteps, stepHint } from '../domain/pyramid.js';
 import { ExercisePicker } from '../ui/ExercisePicker.jsx';
-import { formatTarget, restFromNotes, beatsLastTime } from '../domain/workout.js';
+import { ExerciseOptions } from '../ui/ExerciseOptions.jsx';
+import { loadExercisePrefs } from '../data/exercisePrefs.js';
+import { formatTarget, restFromNotes, beatsLastTime, groupSupersets } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
 import { checkField, missingMessage } from '../domain/validate.js';
@@ -20,6 +23,8 @@ import { useUnits, setExerciseUnit } from '../data/units.js';
 import { liftFor } from '../data/progress.js';
 import { useWakeLock } from '../lib/wakeLock.js';
 
+const pastDay = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
 export function Logger({ id }) {
   const session = useLive(() => loadSession(id), [id]);
   const lastTimes = useLive(async () => {
@@ -28,11 +33,13 @@ export function Logger({ id }) {
     const ses = await db.sessionExercises.where('sessionId').equals(id).toArray();
     const out = {};
     for (const se of ses) {
-      const history = (await exposuresFor(se, { excludeSessionId: id })).filter(isComparable);
+      const history = (await exposuresFor(se, { excludeSessionId: id, before: s.status === 'in_progress' ? undefined : s.startedAt })).filter(isComparable);
       out[se.id] = history.at(-1) ?? null;
     }
     return out;
   }, [id]);
+  const prefs = useLive(loadExercisePrefs, []);
+  const [adding, setAdding] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const keepAwake = useLive(async () => (await getMeta('keepAwake')) ?? true, []);
@@ -41,7 +48,7 @@ export function Logger({ id }) {
   const units = useUnits();
   useWakeLock(keepAwake === true && session?.status === 'in_progress');
 
-  if (session === undefined || lastTimes === undefined || units === undefined || plates === undefined) return <main class="screen" aria-busy="true" />;
+  if (session === undefined || lastTimes === undefined || units === undefined || plates === undefined || prefs === undefined) return <main class="screen" aria-busy="true" />;
   if (session === null) {
     return (
       <main class="screen">
@@ -52,17 +59,26 @@ export function Logger({ id }) {
   }
 
   const done = session.exercises.flatMap((e) => e.sets).filter((s) => s.completed && s.kind === 'working').length;
-  const total = session.exercises.flatMap((e) => e.sets).filter((s) => s.kind === 'working').length;
+  // A skipped exercise only counts the sets done before it was skipped.
+  const total = session.exercises.flatMap((e) => e.sets.filter((s) => s.kind === 'working' && (!e.skipped || s.completed))).length;
+  const late = session.status === 'late';
   const editingPast = session.status === 'completed';
+  const live = session.status === 'in_progress';
   // Each kind of bar is asked about once, on the first exercise that uses it.
   const askFor = new Set();
-  if (bars && !editingPast) {
+  if (bars && live) {
     const seen = new Set();
     for (const e of session.exercises) {
       const type = barTypeFor(e);
       if (type && bars[type] === undefined && !seen.has(type)) { seen.add(type); askFor.add(e.id); }
     }
   }
+
+  const blocks = groupSupersets(session.exercises);
+  const cardProps = (ex, block) => ({
+    ex, last: lastTimes[ex.id], unit: units.of(ex.historyKey), gym: plates, bars: bars ?? {}, askBar: askFor.has(ex.id),
+    machineNote: prefs.note(ex.historyKey), ownRest: prefs.rest(ex.historyKey), first: block === blocks[0], lastOne: block === blocks.at(-1),
+  });
 
   const finish = async () => {
     if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -73,14 +89,14 @@ export function Logger({ id }) {
   return (
     <main class="screen logger">
       <header class="logger-head">
-        <a class="icon-btn" href={editingPast ? href('session', id) : href('today')} aria-label={editingPast ? 'Back to session' : 'Back to Today'}>
+        <a class="icon-btn" href={editingPast ? href('session', id) : href(late ? 'history' : 'today')} aria-label={editingPast ? 'Back to session' : late ? 'Back to History' : 'Back to Today'}>
           <Icon name="back" size={20} />
         </a>
         <div class="logger-title">
           <div class="name">{session.dayName}</div>
-          <div class="muted small">{editingPast ? 'Editing a past session' : <Elapsed since={session.startedAt} />} · {done}/{total} sets</div>
+          <div class="muted small">{editingPast ? 'Editing a past session' : late ? `Missed, ${pastDay.format(new Date(`${session.localDate}T12:00:00`))}` : <Elapsed since={session.startedAt} />} · {done}/{total} sets</div>
         </div>
-        <button class="btn-light" onClick={finish}>{editingPast ? 'Done' : 'Finish'}</button>
+        <button class="btn-light" onClick={finish}>{editingPast ? 'Done' : late ? 'Save' : 'Finish'}</button>
       </header>
 
       {confirmEmpty && (
@@ -90,22 +106,38 @@ export function Logger({ id }) {
             <button class="btn-secondary grow" onClick={() => setConfirmEmpty(false)}>Keep logging</button>
             <button class="btn-secondary grow" onClick={finish}>Finish anyway</button>
           </div>
-          <button class="btn-ghost" onClick={async () => { await discardSession(id); go('today'); }}>Discard workout</button>
+          <button class="btn-ghost" onClick={async () => { await discardSession(id); go(late ? 'history' : 'today'); }}>Discard workout</button>
         </section>
       )}
 
-      {!editingPast && <RestTimer />}
+      {live && <RestTimer />}
 
-      {groupSupersets(session.exercises).map((block) => (block.group ? (
+      {session.exercises.length === 0 && <p class="muted body card">Add the exercises you did, then your sets.</p>}
+
+      {blocks.map((block) => (block.group ? (
         <section key={block.key} class="superset" aria-label={`Superset ${block.group}`}>
           <div class="kicker row-gap superset-label"><Icon name="link" size={13} strokeWidth={2.2} />Superset {block.group} · rest after the last one</div>
           {block.items.map((ex, i) => (
-            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} unit={units.of(ex.historyKey)} gym={plates} bars={bars ?? {}} askBar={askFor.has(ex.id)} />
+            <ExerciseCard key={ex.id} {...cardProps(ex, block)} noRest={i < block.items.length - 1} />
           ))}
         </section>
       ) : (
-        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} unit={units.of(block.items[0].historyKey)} gym={plates} bars={bars ?? {}} askBar={askFor.has(block.items[0].id)} />
+        <ExerciseCard key={block.key} {...cardProps(block.items[0], block)} />
       )))}
+
+      <button class="btn-secondary" onClick={() => setAdding(true)}><Icon name="plus" size={16} strokeWidth={2.2} />Add an exercise</button>
+      {adding && (
+        <ExercisePicker
+          title="Add an exercise"
+          note={live && session.planId ? 'Added to this workout. At the end you can add it to your plan too.' : 'Added to this workout.'}
+          onClose={() => setAdding(false)}
+          onPick={async (ex) => {
+            setAdding(false);
+            const added = await addExercise(id, ex);
+            setTimeout(() => document.getElementById(`log-${added}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+          }}
+        />
+      )}
 
       {!editingPast && (
         <section class="stack-3">
@@ -116,7 +148,7 @@ export function Logger({ id }) {
               <div class="body">Discard this workout? Its sets will be deleted. This can't be undone.</div>
               <div class="row-gap-8">
                 <button class="btn-secondary grow" onClick={() => setConfirmDiscard(false)}>Keep it</button>
-                <button class="btn-danger grow" onClick={async () => { await discardSession(id); go('today'); }}>Discard</button>
+                <button class="btn-danger grow" onClick={async () => { await discardSession(id); go(late ? 'history' : 'today'); }}>Discard</button>
               </div>
             </div>
           )}
@@ -124,19 +156,6 @@ export function Logger({ id }) {
       )}
     </main>
   );
-}
-
-/** Runs of exercises sharing a superset letter, kept in order; everything else stands alone. */
-export function groupSupersets(exercises) {
-  const out = [];
-  for (const ex of exercises) {
-    const prev = out.at(-1);
-    if (ex.group && prev?.group === ex.group) prev.items.push(ex);
-    else out.push({ key: ex.id, group: ex.group ?? null, items: [ex] });
-  }
-  // A lone letter isn't a superset.
-  for (const b of out) if (b.group && b.items.length < 2) b.group = null;
-  return out;
 }
 
 function Elapsed({ since }) {
@@ -235,7 +254,8 @@ const barTypeFor = (ex) => (ex.kind === 'weighted' && ex.libKey ? barTypeOf(lift
 /** Saves a box still being typed in: on iPhone, tapping a button doesn't always close the keyboard. */
 const saveTyping = () => document.activeElement?.blur?.();
 
-function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = false }) {
+function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = false, machineNote, ownRest, first, lastOne }) {
+  const [options, setOptions] = useState(false);
   const [changingBar, setChangingBar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [swapping, setSwapping] = useState(false);
@@ -248,7 +268,8 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
     if (s.kind === 'working') n += 1;
     return { set: s, label: s.kind === 'warmup' ? 'W' : s.kind === 'drop' ? 'D' : String(n), workingIndex: s.kind === 'working' ? n - 1 : null };
   });
-  const rest = noRest ? 0 : restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
+  const planRest = restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
+  const rest = noRest ? 0 : ownRest ?? planRest;
   const anyDone = ex.sets.some((s) => s.completed);
   const lift = ex.libKey ? liftFor(`k:${ex.libKey}`) : null;
   // Plate helper: the weight of the next set to do (typed, or last time's), else the last one done.
@@ -280,8 +301,21 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
     }
   };
 
+  if (ex.skipped) {
+    const kept = ex.sets.filter((s) => s.completed && s.kind === 'working').length;
+    return (
+      <section class="card row-between skipped" aria-label={ex.name} id={`log-${ex.id}`}>
+        <div class="stack-1">
+          <h2 class="h2">{ex.name}</h2>
+          <div class="muted small">Skipped today{kept ? ` · ${kept} ${kept === 1 ? 'set' : 'sets'} kept` : ''}</div>
+        </div>
+        <button class="btn-small" aria-label={`Bring back ${ex.name}`} onClick={() => setSkipped(ex.id, false)}>Undo</button>
+      </section>
+    );
+  }
+
   return (
-    <section class="card exercise" aria-label={ex.name}>
+    <section class="card exercise" aria-label={ex.name} id={`log-${ex.id}`}>
       <div class="row-between">
         <div class="stack-1">
           <h2 class="h2">{ex.name}</h2>
@@ -308,17 +342,28 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
           )}
         </div>
         <div class="row-gap-8">
-          <button class="icon-btn" aria-label={`Swap ${ex.name} for another exercise`} onClick={() => setSwapping(true)}>
-            <Icon name="swap" size={18} />
-          </button>
           {ex.notes && (
             <button class="icon-btn" aria-expanded={showNotes} aria-label={showNotes ? 'Hide notes' : 'Show notes'} onClick={() => setShowNotes(!showNotes)}>
               <Icon name="note" size={18} />
             </button>
           )}
+          <button class="icon-btn" aria-label={`Options for ${ex.name}`} onClick={() => { saveTyping(); setOptions(true); }}><Icon name="more" size={18} strokeWidth={3} /></button>
         </div>
       </div>
+      {machineNote && (
+        <button type="button" class="machine-note" aria-label={`Machine note: ${machineNote}. Tap to change`} onClick={() => setOptions(true)}><Icon name="edit" size={13} /><span>{machineNote}</span></button>
+      )}
       {showNotes && <p class="notes">{ex.notes}</p>}
+      {options && (
+        <ExerciseOptions
+          ex={ex} note={machineNote} rest={ownRest} planRest={planRest} first={first} last={lastOne}
+          onClose={() => setOptions(false)}
+          onSwap={() => setSwapping(true)}
+          onMove={(where) => moveExercise(ex.sessionId, ex.id, where)}
+          onSkip={() => setSkipped(ex.id, true)}
+          onRemove={ex.added && !anyDone ? () => removeExercise(ex.id) : undefined}
+        />
+      )}
       {askBar || changingBar
         ? <BarAsk type={barType} unit={unit} current={bars[barType]} onDone={() => setChangingBar(false)} />
         : plates && <button type="button" class="text-link small bar-change" onClick={() => setChangingBar(true)}>Change bar weight</button>}

@@ -681,3 +681,17 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .title, .card-title, .row-between .name { overflow-wrap: anywhere; }
 .text-link { max-width: 100%; }
 .guide ~ .text-link { white-space: normal; line-height: 1.35; }
+
+/* Workout options */
+.option-list { display: grid; gap: 8px; }
+.option-list > .btn-secondary { width: 100%; }
+.machine-note { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border-radius: 10px; border: 1px dashed var(--line-strong); background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.machine-note svg { flex: none; color: var(--text-muted); }
+.machine-note span { overflow-wrap: anywhere; }
+.skipped { opacity: 0.75; }
+.starter-who { color: var(--accent); }
+.match-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.match-row + .match-row { border-top: 1px solid var(--line); }
+.match-row > span { min-width: 0; overflow-wrap: anywhere; }
+.match-row > svg { flex: none; color: var(--text-muted); }
+.link-card svg { flex: none; }

@@ -12,6 +12,7 @@ export async function downloadBackup() {
   const settings = {};
   for (const k of SYNCED_SETTINGS) settings[k] = await getMeta(k);
   for (const row of await db.meta.where('key').startsWith(WEIGHT_PREFIX).toArray()) settings[row.key] = row.value;
+  await setMeta('lastBackup', Date.now());
   return saveFile(`Lift Log backup ${today()}.json`, new Blob([JSON.stringify(buildBackup(tables, settings))], { type: 'application/json' }));
 }
 

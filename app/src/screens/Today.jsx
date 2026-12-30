@@ -11,6 +11,9 @@ import { historyKey } from '../data/library.js';
 import { weekStartOf, addDays, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
 import { timeZone, getMeta, setMeta } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
+import { downloadBackup } from '../data/backup.js';
+import { ACCOUNTS_ENABLED } from '../config.js';
+import { useUser } from './Account.jsx';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 
@@ -40,7 +43,8 @@ export function Today() {
         <section class="card">
           <div class="kicker">Get started</div>
           <div class="card-title">Choose a plan</div>
-          <p class="muted body">Build your own, or bring one you already have as text, a spreadsheet or a photo.</p>
+          <p class="muted body">New to this? Start with a ready-made plan. Or build your own, or bring one you have as text, a spreadsheet or a photo.</p>
+          <a class="btn-primary" href={href('starters')}>See starter plans <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
           <div class="row-gap-8">
             <a class="btn-secondary grow" href="#/edit/new"><Icon name="plus" size={16} strokeWidth={2.2} />Build</a>
             <a class="btn-secondary grow" href="#/import"><Icon name="upload" size={16} />Bring yours</a>
@@ -69,6 +73,7 @@ export function Today() {
       <Header />
       <UnsavedPlan draft={draft} />
       <RecapCard done={done} today={today} />
+      <BackupCard done={done} />
       {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
       {resume && (
@@ -128,6 +133,29 @@ export function Today() {
         </div>
       </section>
     </main>
+  );
+}
+
+const DAY_MS = 86_400_000;
+/** No account: after a few workouts, a reminder that they're only on this phone. Quiet for a month once closed. */
+function BackupCard({ done }) {
+  const user = useUser();
+  const quiet = useLive(async () => Math.max((await getMeta('backupLater')) ?? 0, (await getMeta('lastBackup')) ?? 0), []);
+  if (!ACCOUNTS_ENABLED || user !== null || quiet === undefined || done.length < 3 || Date.now() - quiet < 30 * DAY_MS) return null;
+  return (
+    <section class="card stack-3" aria-label="Backup reminder">
+      <div class="row-between">
+        <div class="stack-1">
+          <div class="name">Your {done.length} workouts are only on this phone</div>
+          <div class="muted small">If you lose it or clear the browser, they're gone. Sign in with your email to keep them safe, or save a backup file.</div>
+        </div>
+        <button class="icon-btn" aria-label="Remind me next month" onClick={() => setMeta('backupLater', Date.now())}><Icon name="close" size={16} /></button>
+      </div>
+      <div class="row-gap-8">
+        <button class="btn-secondary grow" onClick={downloadBackup}>Save a file</button>
+        <a class="btn-primary grow" href={href('account')}>Sign in</a>
+      </div>
+    </section>
   );
 }
 

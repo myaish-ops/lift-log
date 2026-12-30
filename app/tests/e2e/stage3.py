@@ -140,7 +140,7 @@ def main():
         expect(sq.get_by_text('Pyramid 10 → 8 → 8 → 6')).to_be_visible()
 
         # Swap Bench press for a dumbbell press, this workout only.
-        pg.get_by_label('Swap Bench press for another exercise').click()
+        pg.get_by_label('Options for Bench press').click(); pg.get_by_role('button', name='Swap for another exercise').click()
         pg.get_by_label('Search exercises').fill('dumbbell bench')
         pg.get_by_role('listitem').filter(has_text='Flat dumbbell bench press').click()
         expect(pg.get_by_text('Swapped from Bench press')).to_be_visible()

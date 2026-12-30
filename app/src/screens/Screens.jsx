@@ -2,6 +2,7 @@
 import { useLive } from '../lib/useLive.js';
 import { useEffect, useState } from 'preact/hooks';
 import { loadTraining, liftsFrom, getLinks, resolveKey, setsLine } from '../data/progress.js';
+import { lateSession } from '../data/sessions.js';
 import { countedSets } from '../domain/sets.js';
 import { loadUnits } from '../data/units.js';
 import { Icon } from '../ui/Icon.jsx';
@@ -21,6 +22,7 @@ function Header({ kicker, title }) {
 
 
 export function History({ filter = null }) {
+  const late = useLive(lateSession, []);
   const data = useLive(async () => {
     const [training, links, units] = await Promise.all([loadTraining(), getLinks(), loadUnits()]);
     return { training: [...training].reverse(), lifts: liftsFrom(training), links, units };
@@ -43,6 +45,18 @@ export function History({ filter = null }) {
   return (
     <main class="screen">
       <Header kicker="Every session, kept" title="History" />
+      {late && !filter && (
+        <a class="card card-accent link-card row-between" href={href('log', late.id)}>
+          <div class="stack-1"><div class="name">Finish adding {shortDate.format(new Date(`${late.localDate}T12:00:00`))}</div><div class="muted small">A missed workout you started, not saved yet</div></div>
+          <Icon name="arrowRight" size={18} />
+        </a>
+      )}
+      {!filter && (
+        <div class="row-gap-8">
+          <a class="btn-secondary grow" href={href('missed')}><Icon name="plus" size={16} strokeWidth={2.2} />Missed workout</a>
+          <a class="btn-secondary grow" href={href('bring')}><Icon name="upload" size={16} />From another app</a>
+        </div>
+      )}
       {training.length === 0 ? (
         <p class="muted body card">No finished workouts yet. They'll appear here, newest first.</p>
       ) : (

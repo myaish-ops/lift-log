@@ -83,7 +83,7 @@ def do_workout(pg, when, week, *, variety=None, minutes=55):
         if i in variety.get('skip', ()):
             continue
         if i in variety.get('swap', {}):
-            pg.get_by_role('button', name=f'Swap {name} for another exercise').click()
+            pg.get_by_role('button', name=f'Options for {name}').click(); pg.get_by_role('button', name='Swap for another exercise').click()
             pg.get_by_role('dialog').get_by_role('searchbox').fill(variety['swap'][i])
             pg.get_by_role('dialog').locator('.choice').first.click()
             name = cards.nth(i).get_attribute('aria-label')

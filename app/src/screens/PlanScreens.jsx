@@ -64,7 +64,7 @@ export function Plans() {
 
       {plans.length === 0 ? (
         <section class="card stack-3">
-          <p class="muted body">No plans yet. Build one from scratch, or bring the plan you already follow: type or paste it, upload a spreadsheet, or take a photo.</p>
+          <p class="muted body">No plans yet. Pick a ready-made one, build your own, or bring the plan you already follow: type or paste it, upload a spreadsheet, or take a photo.</p>
         </section>
       ) : (
         <section class="stack-3" aria-label="Your plans">
@@ -81,6 +81,17 @@ export function Plans() {
           ))}
         </section>
       )}
+
+      <a class="card link-card row-between account-link" href={href('starters')}>
+        <div class="row-gap-12">
+          <Icon name="star" size={20} />
+          <div class="stack-1">
+            <div class="name">Starter plans</div>
+            <div class="muted small">Ready-made plans for 3, 4 or 5 days a week</div>
+          </div>
+        </div>
+        <Icon name="arrowRight" size={18} />
+      </a>
 
       <a class="card link-card row-between account-link" href={href('account')}>
         <div class="row-gap-12">
@@ -302,7 +313,7 @@ export function PlanView({ id }) {
 }
 
 function sourceLabel(s) {
-  return { example: 'Example', editor: 'Edited here', text: 'From text', spreadsheet: 'From a spreadsheet', ai: 'Read by AI', shared: 'Shared with you' }[s] ?? 'Saved';
+  return { example: 'Example', editor: 'Edited here', text: 'From text', spreadsheet: 'From a spreadsheet', ai: 'Read by AI', shared: 'Shared with you', starter: 'Starter plan' }[s] ?? 'Saved';
 }
 
 // ---------- build or edit ----------

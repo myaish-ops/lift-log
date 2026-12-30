@@ -8,6 +8,8 @@ import { getMeta } from '../data/db.js';
 import { formatTarget } from '../domain/workout.js';
 import { formatSteps } from '../domain/pyramid.js';
 import { breakable } from '../lib/breakable.js';
+import { count, countOnce } from '../lib/count.js';
+import { hashText } from '../data/syncCore.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 
@@ -37,6 +39,7 @@ export function SharedPlan({ payload }) {
       const r = await decodePlan(payload, (k) => !!liftFor(`k:${k}`));
       const have = r.ok ? await sameAs(r.draft).catch(() => null) : null;
       if (alive) setResult({ ...r, have });
+      if (r.ok) countOnce('link_open', hashText(payload));
     })();
     return () => { alive = false; };
   }, [payload]);
@@ -65,6 +68,7 @@ export function SharedPlan({ payload }) {
     setBusy(true); setError('');
     try {
       const { planId } = await savePlan(draft, { source: 'shared' });
+      count('link_use');
       go('plan', planId);
     } catch (e) {
       console.error('[liftlog] shared plan', e);
@@ -94,6 +98,15 @@ export function SharedPlan({ payload }) {
           <button class="btn-secondary" onClick={async () => { try { await navigator.clipboard.writeText(planUrl(payload)); setCopied(true); } catch { setError('Copying was blocked. Copy the address from the browser bar.'); } }}>{copied ? 'Copied' : 'Copy the link'}</button>
         </section>
       )}
+      <PlanDays draft={draft} />
+    </main>
+  );
+}
+
+/** Every day of a plan, to read before using it. */
+export function PlanDays({ draft }) {
+  return (
+    <>
       {draft.days.map((d, i) => (
         <section key={i} class="card list" aria-label={d.name}>
           <div class="list-row"><div class="kicker">Day {i + 1}</div><div class="name">{d.name}</div></div>
@@ -108,7 +121,7 @@ export function SharedPlan({ payload }) {
           ))}
         </section>
       ))}
-    </main>
+    </>
   );
 }
 

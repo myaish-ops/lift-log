@@ -1,5 +1,5 @@
 import { useLive } from '../lib/useLive.js';
-import { loadSession, exposuresFor, setLightDay, setFeel, completedSessions } from '../data/sessions.js';
+import { loadSession, exposuresFor, setLightDay, setFeel, completedSessions, addToPlan, keepOutOfPlan } from '../data/sessions.js';
 import { sessionVerdict, previousComparable, whatToBeat } from '../domain/progression.js';
 import { headlineOf, milestonesCrossed, weekLine, feelHint, FEELS } from '../domain/afterWorkout.js';
 import { detectRecords } from '../domain/records.js';
@@ -57,7 +57,7 @@ export function Summary({ id, mode = 'summary' }) {
 
   const { session, rows, totals, dates, planned: planDays, weekStart, feels, appUnit } = data;
   const sets = rows.reduce((n, r) => n + r.counted.length, 0);
-  const planned = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.kind === 'working').length, 0);
+  const planned = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.kind === 'working' && (!e.skipped || s.completed)).length, 0);
   const mins = session.endedAt ? Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60000) : null;
   const records = rows.flatMap((r) => r.records.map((rec) => ({ ...rec, name: r.ex.name, kind: r.ex.kind, unit: r.unit })));
   const counts = { progressed: 0, held: 0, dropped: 0 };
@@ -82,6 +82,8 @@ export function Summary({ id, mode = 'summary' }) {
           {milestones.map((m) => <div key={m} class="milestone" role="status"><Icon name="star" size={16} /><span>{m}</span></div>)}
         </section>
       )}
+
+      {mode === 'summary' && <ExtraLifts session={session} rows={rows} />}
 
       <div class="tiles">
         <div class="tile"><div class="tile-num"><CountUp value={sets} /><span class="tile-unit"> /{planned}</span></div><div class="tile-label"><Icon name="list" size={13} />Working sets</div></div>
@@ -197,6 +199,32 @@ async function context(session) {
   const after = { workouts: index + 1, sets: before.sets + mine.sets, kg: before.kg + mine.kg };
   const sameDay = upTo.filter((s) => (session.planDayId ? s.planDayId === session.planDayId : s.dayName === session.dayName));
   return { totals: { index, before, after }, dates: upTo.map((s) => s.localDate), planned: days, weekStart: weekStart ?? 1, feels: sameDay.map((s) => s.feel) };
+}
+
+/** Exercises added during this workout: into the plan too, or just today? */
+function ExtraLifts({ session, rows }) {
+  const [error, setError] = useState('');
+  const [added, setAdded] = useState([]);
+  const extras = rows.filter((r) => r.ex.added === 'new' && r.counted.length);
+  if (!session.planId || (extras.length === 0 && added.length === 0)) return null;
+  const add = async (r) => {
+    setError('');
+    try { await addToPlan(session, r.ex, r.counted); setAdded((a) => (a.includes(r.ex.name) ? a : [...a, r.ex.name])); } catch (e) { setError(e.message); }
+  };
+  return (
+    <section class="card card-accent stack-3" aria-label="Added exercises">
+      {extras.length > 0 && <div class="name">Add {extras.length === 1 ? 'it' : 'them'} to your plan too?</div>}
+      {extras.map((r) => (
+        <div key={r.ex.id} class="row-between">
+          <div class="stack-1"><div>{r.ex.name}</div><div class="muted small">Every {session.dayName}, {r.counted.length} {r.counted.length === 1 ? 'set' : 'sets'}</div></div>
+          <button class="btn-small" aria-label={`Add ${r.ex.name} to the plan`} onClick={() => add(r)}><Icon name="plus" size={14} strokeWidth={2.2} />Add</button>
+        </div>
+      ))}
+      {extras.length > 0 && <button class="btn-secondary" onClick={() => keepOutOfPlan(session.id)}>Just today</button>}
+      {added.length > 0 && <p class="small" role="status">{added.join(', ')} added to {session.dayName} in your plan.</p>}
+      {error && <p class="field-error" role="alert">{error}</p>}
+    </section>
+  );
 }
 
 function recordValue(r, v) {

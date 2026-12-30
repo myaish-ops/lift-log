@@ -80,3 +80,37 @@ export function beatsLastTime(kind, set, last) {
   if (cmp > 0 && (set.reps ?? 0) >= 1) return true;
   return cmp === 0 && (set.reps ?? 0) > (last.reps ?? 0);
 }
+
+/** Runs of exercises sharing a superset letter, kept in order; everything else stands alone. */
+export function groupSupersets(exercises) {
+  const out = [];
+  for (const ex of exercises) {
+    const prev = out.at(-1);
+    if (ex.group && prev?.group === ex.group) prev.items.push(ex);
+    else out.push({ key: ex.id, group: ex.group ?? null, items: [ex] });
+  }
+  // A lone letter isn't a superset.
+  for (const b of out) if (b.group && b.items.length < 2) b.group = null;
+  return out;
+}
+
+/** The exercises in their new order after moving one (with its superset) up, down or to the end. */
+export function reorder(exercises, id, where) {
+  const blocks = groupSupersets(exercises);
+  const i = blocks.findIndex((b) => b.items.some((x) => x.id === id));
+  const j = where === 'last' ? blocks.length - 1 : i + (where === 'up' ? -1 : 1);
+  if (i < 0 || j < 0 || j >= blocks.length || i === j) return exercises;
+  const [b] = blocks.splice(i, 1);
+  blocks.splice(j, 0, b);
+  return blocks.flatMap((x) => x.items);
+}
+
+/** A target that describes what was just done, for adding an extra exercise to the plan. */
+export function targetFromSets(kind, sets) {
+  const pick = (f) => sets.map((s) => s[f]).filter((n) => n > 0);
+  const [field, type] = kind === 'time' ? ['durationS', 'time'] : kind === 'distance' ? ['distanceM', 'distance'] : ['reps', 'reps'];
+  const v = pick(field);
+  if (!v.length) return type === 'reps' ? { kind: 'reps', min: 8, max: 12, perSide: false } : type === 'time' ? { kind: 'time', min: 60, max: 60 } : { kind: 'distance', min: 100, max: 100 };
+  const t = { kind: type, min: Math.min(...v), max: Math.max(...v) };
+  return type === 'reps' ? { ...t, perSide: false } : t;
+}

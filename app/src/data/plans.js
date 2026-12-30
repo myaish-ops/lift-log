@@ -1,5 +1,6 @@
 // Plans on the device: save a draft as a new plan or a new version, list, load, switch, rename, delete.
 // Editing never changes a past version: sessions keep pointing at the version they used.
+import { countOnce } from '../lib/count.js';
 import { db, newId, getMeta, setMeta, askToPersist } from './db.js';
 import { draftFromRows, draftProblems } from './planDraft.js';
 import { exerciseKey } from '../domain/workout.js';
@@ -54,6 +55,7 @@ export async function savePlan(draft, { planId = null, source = 'editor' } = {})
     }
   });
   askToPersist();
+  if (!planId && (await db.plans.count()) === 1 && (await db.sessions.count()) === 0) countOnce('first_plan').catch(() => {});
   return { planId: id, versionId };
 }
 

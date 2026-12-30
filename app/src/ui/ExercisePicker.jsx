@@ -13,12 +13,14 @@ const KINDS = [
   ['distance', 'Distance'],
 ];
 
-export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick, onClose }) {
+export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick: onPicked, onClose }) {
   const custom = useLive(listCustomExercises, []);
   const [q, setQ] = useState('');
   const [group, setGroup] = useState('all');
   const [adding, setAdding] = useState(false);
   const input = useRef(null);
+  const picked = useRef(false);
+  const onPick = (ex) => { if (picked.current) return; picked.current = true; onPicked(ex); }; // a double tap picks once
 
   useEffect(() => {
     // Don't pop the keyboard on phones: most people browse by muscle there.
