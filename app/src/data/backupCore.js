@@ -1,5 +1,5 @@
 // Backups and spreadsheets, as pure functions. backup.js does the reading and writing.
-import { SYNCED, SYNCED_SETTINGS } from './syncCore.js';
+import { SYNCED, isSyncedSetting } from './syncCore.js';
 
 export const BACKUP_FORMAT = 'lift-log-backup';
 export const BACKUP_VERSION = 1;
@@ -10,7 +10,7 @@ export function buildBackup(tables, settings, now = new Date()) {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt: now.toISOString(),
-    settings: Object.fromEntries(SYNCED_SETTINGS.filter((k) => settings[k] !== undefined && settings[k] !== null).map((k) => [k, settings[k]])),
+    settings: Object.fromEntries(Object.keys(settings).filter((k) => isSyncedSetting(k) && settings[k] !== undefined && settings[k] !== null).map((k) => [k, settings[k]])),
     tables: Object.fromEntries(SYNCED.map(({ table }) => [table, tables[table] ?? []])),
   };
 }

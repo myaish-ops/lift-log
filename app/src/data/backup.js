@@ -1,6 +1,6 @@
 // Saving and restoring backups, and the sets spreadsheet. Works with or without an account.
 import { db, getMeta, setMeta } from './db.js';
-import { SYNCED, SYNCED_SETTINGS } from './syncCore.js';
+import { SYNCED, SYNCED_SETTINGS, WEIGHT_PREFIX, isSyncedSetting } from './syncCore.js';
 import { buildBackup, checkBackup, setsCsv } from './backupCore.js';
 import { saveFile } from '../lib/saveFile.js';
 
@@ -11,6 +11,7 @@ export async function downloadBackup() {
   for (const { table } of SYNCED) tables[table] = await db.table(table).toArray();
   const settings = {};
   for (const k of SYNCED_SETTINGS) settings[k] = await getMeta(k);
+  for (const row of await db.meta.where('key').startsWith(WEIGHT_PREFIX).toArray()) settings[row.key] = row.value;
   return saveFile(`Lift Log backup ${today()}.json`, new Blob([JSON.stringify(buildBackup(tables, settings))], { type: 'application/json' }));
 }
 
@@ -40,7 +41,7 @@ export async function restoreBackup(backup) {
       const rows = backup.tables[table] ?? [];
       if (rows.length) await db.table(table).bulkPut(rows);
     }
-    for (const k of SYNCED_SETTINGS) {
+    for (const k of Object.keys(backup.settings ?? {}).filter(isSyncedSetting)) {
       if (backup.settings?.[k] !== undefined && (await getMeta(k)) == null) await setMeta(k, backup.settings[k]);
     }
   });

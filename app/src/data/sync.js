@@ -3,7 +3,7 @@
 import { db, getMeta, setMeta } from './db.js';
 import { cloud, cloudReady, currentUser } from './cloud.js';
 import {
-  SYNCED, SYNCED_SETTINGS, planPush, planPull, toCloud, chunks, stateKey,
+  SYNCED, SYNCED_SETTINGS, WEIGHT_PREFIX, isSyncedSetting, planPush, planPull, toCloud, chunks, stateKey,
 } from './syncCore.js';
 
 const PAGE = 1000;
@@ -36,6 +36,7 @@ async function readLocal() {
     const value = await getMeta(key);
     if (value !== undefined && value !== null) out.push({ kind: 'settings', id: key, row: { key, value } });
   }
+  for (const row of await db.meta.where('key').startsWith(WEIGHT_PREFIX).toArray()) out.push({ kind: 'settings', id: row.key, row: { key: row.key, value: row.value } });
   return out;
 }
 
@@ -46,7 +47,7 @@ async function readKnown() {
 
 let applying = false; // our own writes from a pull shouldn't schedule another sync
 
-async function applyPull(puts, removes) {
+async function applyPull(puts, removes, resend = []) {
   applying = true;
   try {
     const tables = [...SYNCED.map((t) => db.table(t.table)), db.syncState, db.meta];
@@ -61,6 +62,8 @@ async function applyPull(puts, removes) {
         else await db.table(r.kind).delete(r.id);
         await db.syncState.delete(stateKey(r.kind, r.id));
       }
+      // Forgetting the fingerprint makes the next push send ours again.
+      for (const r of resend) await db.syncState.delete(stateKey(r.kind, r.id));
     });
   } finally {
     applying = false;
@@ -130,6 +133,7 @@ async function runSync() {
     const cursor = await getMeta('syncCursor');
     const since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : '1970-01-01T00:00:00Z';
     let received = 0;
+    let again = false;
     let newest = cursor ?? null;
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await sb
@@ -143,8 +147,9 @@ async function runSync() {
       if (error) throw error;
       if (!data.length) break;
       const localNow = new Map((await readLocal()).map((r) => [stateKey(r.kind, r.id), r.row]));
-      const { puts, removes } = planPull(data, (k, id) => localNow.get(stateKey(k, id)), await readKnown());
-      await applyPull(puts, removes);
+      const { puts, removes, resend } = planPull(data, (k, id) => localNow.get(stateKey(k, id)), await readKnown());
+      await applyPull(puts, removes, resend);
+      again ||= resend.length > 0;
       received += puts.length + removes.length;
       newest = data.at(-1).updated_at;
       if (data.length < PAGE) break;
@@ -152,6 +157,7 @@ async function runSync() {
     if (newest) await setMeta('syncCursor', newest);
 
     setStatus({ state: 'idle', at: new Date().toISOString(), message: '' });
+    if (again) scheduleSync();
     return { sent, received };
   } catch (e) {
     console.error('[liftlog] sync failed', e);
@@ -185,8 +191,8 @@ export function startSync() {
     t.hook('updating', () => { scheduleSync(); });
     t.hook('deleting', () => { scheduleSync(); });
   }
-  db.meta.hook('creating', (_pk, obj) => { if (SYNCED_SETTINGS.includes(obj?.key)) scheduleSync(); });
-  db.meta.hook('updating', (_mods, pk) => { if (SYNCED_SETTINGS.includes(pk)) scheduleSync(); });
+  db.meta.hook('creating', (_pk, obj) => { if (isSyncedSetting(obj?.key)) scheduleSync(); });
+  db.meta.hook('updating', (_mods, pk) => { if (isSyncedSetting(pk)) scheduleSync(); });
   window.addEventListener('online', () => scheduleSync(500));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(500); });
   scheduleSync(1500);
@@ -203,6 +209,7 @@ export async function clearPhoneData() {
       for (const t of tables) if (t !== db.meta) await t.clear();
       for (const key of [...SYNCED_SETTINGS, 'syncCursor', 'syncUser', 'rest']) await db.meta.delete(key);
       await db.meta.where('key').startsWith('draft:').delete();
+      await db.meta.where('key').startsWith(WEIGHT_PREFIX).delete();
     });
   } finally {
     applying = false;

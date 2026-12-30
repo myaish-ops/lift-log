@@ -1,7 +1,7 @@
 // Plans: list and switch, look at one, build or edit, and bring one in.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { getMeta, setMeta } from '../data/db.js';
+import { db, getMeta, setMeta } from '../data/db.js';
 import {
   listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf,
   listCustomExercises,
@@ -86,6 +86,17 @@ export function Plans() {
         <Icon name="arrowRight" size={18} />
       </a>
 
+      <a class="card link-card row-between account-link" href={href('help')}>
+        <div class="row-gap-12">
+          <Icon name="note" size={20} />
+          <div class="stack-1">
+            <div class="name">Help &amp; FAQ</div>
+            <div class="muted small">How to log weights, supersets, plans and more</div>
+          </div>
+        </div>
+        <Icon name="arrowRight" size={18} />
+      </a>
+
       <section class="card stack-3">
         <h2 class="h2">Settings</h2>
         <label class="field">
@@ -121,10 +132,32 @@ export function Plans() {
           </select>
           <span class="field-hint">Used by the plate helper on barbell lifts.</span>
         </label>
+        <WorkoutAids />
         <ShareName />
         <AppVersion />
       </section>
     </main>
+  );
+}
+
+/** Device settings for workouts: screen on, and a sound and buzz when rest ends. */
+function WorkoutAids() {
+  const awake = useLive(async () => (await getMeta('keepAwake')) ?? true);
+  const sound = useLive(async () => (await getMeta('restSound')) ?? true);
+  if (awake === undefined || sound === undefined) return null;
+  return (
+    <fieldset class="field switches">
+      <legend class="field-label">During workouts</legend>
+      <label class="switch-row">
+        <span>Keep the screen on</span>
+        <input type="checkbox" role="switch" checked={awake} onChange={(e) => setMeta('keepAwake', e.currentTarget.checked)} />
+      </label>
+      <label class="switch-row">
+        <span>Sound and buzz when rest ends</span>
+        <input type="checkbox" role="switch" checked={sound} onChange={(e) => setMeta('restSound', e.currentTarget.checked)} />
+      </label>
+      <span class="field-hint">Buzzing works on Android. On iPhone, the sound needs the ringer on.</span>
+    </fieldset>
   );
 }
 
@@ -194,6 +227,7 @@ export function PlanView({ id }) {
   const plan = useLive(() => loadPlan(id), [id]);
   const versions = useLive(() => versionsOf(id), [id]);
   const activeId = useLive(() => getMeta('activePlanId'));
+  const trained = useLive(() => db.sessions.count());
   const [confirmDelete, setConfirmDelete] = useState(false);
   if (plan === undefined || versions === undefined || activeId === undefined) return <main class="screen" aria-busy="true" />;
   if (!plan) {
@@ -213,6 +247,13 @@ export function PlanView({ id }) {
         {!active && <button class="btn-primary grow" onClick={() => setActivePlan(plan.id)}>Use this plan</button>}
         <a class="btn-secondary grow" href={href('edit', plan.id)}><Icon name="edit" size={16} />Edit</a>
       </div>
+
+      {active && trained === 0 && (
+        <section class="card card-accent stack-3">
+          <div class="name">Your plan is saved</div>
+          <a class="btn-primary" href={href('today')}>Go to your first workout <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+        </section>
+      )}
 
       {plan.days.map((d) => (
         <section key={d.id} class="card list">
@@ -402,6 +443,13 @@ export function PlanEditor({ id }) {
             <button class="btn-small" onClick={() => setState((s) => ({ ...s, resumed: false }))}>Continue</button>
             <button class="btn-small" onClick={async () => { await setMeta(draftKey(id), null); window.location.reload(); }}>Start over</button>
           </div>
+        </section>
+      )}
+
+      {isNew && state.source !== 'editor' && (
+        <section class="card card-accent stack-1" aria-label="One more step">
+          <div class="name">One more step: save your plan</div>
+          <p class="small">Check the days and exercises below, then tap <strong>Save plan</strong> at the bottom. It isn't saved yet.</p>
         </section>
       )}
 

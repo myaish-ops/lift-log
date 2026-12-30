@@ -29,7 +29,8 @@ PROBE = r"""() => {
     if (!vis(e) || e.type === 'hidden' || (e.type === 'file' && getComputedStyle(e).opacity === '0')) continue;
     const name = (e.getAttribute('aria-label') || e.innerText || e.title || (e.labels && [...e.labels].map(l => l.innerText).join(' ')) || e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.innerText || e.placeholder || '').trim();
     if (!name) out.unnamed.push(desc(e));
-    const r = e.getBoundingClientRect();
+    // A switch is as big as its row: tapping anywhere on the label flips it.
+    const r = (e.closest('label.switch-row') ?? e).getBoundingClientRect();
     const inline = e.matches('a') && getComputedStyle(e).display === 'inline';
     const min = inline || e.classList.contains('link-btn') ? 24 : 40;
     if ((r.width < min || r.height < min) && !e.closest('.sr-only')) out.small.push(desc(e) + ` ${Math.round(r.width)}×${Math.round(r.height)}`);
@@ -82,6 +83,12 @@ with sync_playwright() as p:
         pg.goto(U + '/#/progress'); audit('progress-empty')
         pg.goto(U + '/#/history'); audit('history-empty')
         pg.goto(U + '/#/plans'); audit('plans-empty')
+        pg.goto(U + '/#/help'); audit('help')
+        pg.evaluate("() => document.querySelectorAll('.faq details').forEach((d) => { d.open = true; })"); audit('help-open')
+        pg.goto(U + '/#/import'); pg.locator('textarea').fill('Day 1:\nBench press 3x8'); pg.get_by_role('button', name='Read it').click()
+        expect(pg.get_by_text('One more step: save your plan')).to_be_visible(); audit('editor-save-step', 700)
+        pg.goto(U + '/#/today'); audit('today-unsaved-plan')
+        pg.goto(U + '/#/edit/new'); pg.get_by_role('button', name='Cancel').click(); pg.wait_for_url('**/#/plans')
         pg.goto(U + '/#/account'); audit('account-signed-out')
         pg.locator('input[type=file]').set_input_files(backup)
         pg.get_by_role('button', name='Restore', exact=True).click()
@@ -99,6 +106,7 @@ with sync_playwright() as p:
         card.get_by_label('Set 2 reps').fill('abc'); card.get_by_label('Set 2 reps').blur(); audit('logger-field-error')
         card.get_by_label('Set 2 reps').fill('9')
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
+        pg.get_by_role('radio', name='Tough').click(); audit('summary-feel')
         pg.goto(U + '/#/history'); audit('history')
         pg.get_by_role('button', name='Filter by exercise').click(); audit('history-filter-sheet')
         pg.get_by_role('dialog').locator('.choice').first.click(); audit('history-filtered')
@@ -106,6 +114,11 @@ with sync_playwright() as p:
         pg.locator('main a[href^="#/session/"]').nth(1).click(); audit('session')
         pg.goto(U + '/#/progress'); audit('progress')
         pg.get_by_role('tab', name='Last week').click(); audit('progress-last-week')
+        bw = pg.get_by_role('region', name='Body weight')
+        bw.get_by_role('button', name='Add your weight').click(); bw.get_by_role('button', name='Save weight').click(); audit('body-weight-error')
+        bw.get_by_label('Weight (kg)').fill('73'); bw.get_by_label('Day').fill('2026-12-01'); bw.get_by_role('button', name='Save weight').click(); audit('body-weight-one')
+        bw.get_by_role('button', name='Add', exact=True).click(); bw.get_by_label('Weight (kg)').fill('72.5'); bw.get_by_role('button', name='Save weight').click()
+        bw.get_by_role('button', name='Edit entries').click(); audit('body-weight-chart')
         pg.goto(U + '/#/exercise/k%3Abarbell-bench-press'); audit('exercise-weighted')
         pg.get_by_role('button', name='Show as a table').click(); audit('exercise-table')
         pg.get_by_role('button', name='Same as…').click(); audit('exercise-same-as')

@@ -104,6 +104,8 @@ export async function discardSession(id) {
 }
 
 export const setLightDay = (id, lightDay) => db.sessions.update(id, { lightDay });
+/** How the session felt: 'easy', 'good', 'tough', or null to clear. */
+export const setFeel = (id, feel) => db.sessions.update(id, { feel });
 
 /** One session with its exercises and their sets, in order. */
 export async function loadSession(id) {

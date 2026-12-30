@@ -1,0 +1,86 @@
+// Help & FAQ: short answers, grouped, searchable. Plain text only, so it works offline.
+import { useState } from 'preact/hooks';
+import { Icon } from '../ui/Icon.jsx';
+import { href } from '../router.js';
+import { AI_DAILY_LIMIT } from '../config.js';
+
+const FAQ = [
+  ['Getting started', [
+    ['How do I start?', ['Add a plan in Plans: build one, or bring yours as text, a spreadsheet or a photo.', 'Tap Save plan. It isn\'t saved until you do.', 'Go to Today and tap Start workout.', 'Type your weight and reps for each set, tap the tick, and tap Finish at the end.']],
+    ['How do I put it on my Home Screen?', ['iPhone: open the site in Safari, tap Share, then Add to Home Screen.', 'Android: open it in Chrome, tap the three dots, then Install app.']],
+    ['Does it work with no signal?', 'Yes. Everything saves on your phone first. If you\'re signed in, it syncs when you\'re back online. Only reading a plan with AI, signing in and syncing need the internet.'],
+  ]],
+  ['Logging weights', [
+    ['What do I enter for a barbell?', 'The total weight, bar included. A 20 kg bar with 25 kg on each side is 70. The app shows which plates go on each side. If your bar isn\'t 20 kg, change it in Plans, under Settings.'],
+    ['What do I enter for dumbbells?', 'The weight of one dumbbell, the number written on it. For two 20s, type 20. The column says "kg each" as a reminder.'],
+    ['What about cable machines?', 'The weight where the pin is, plus any small add-on weight. With two handles, enter one side. If the stack is in pounds, multiply by 0.45. Different machines feel different at the same number, so compare like with like.'],
+    ['And bodyweight or assisted exercises?', 'For pull-ups and push-ups, "+kg" is extra weight you add, so leave it empty for just your body. For assisted machines, enter the help the machine gives: less is better.'],
+    ['What are the grey numbers?', 'What you did last time, or what your plan suggests. Tap the tick to log them as they are, or type over them.'],
+    ['I ticked a set by mistake. How do I fix it?', 'Tap the tick again, change the numbers, then tick it once more. For a finished workout, open it in History and tap Edit sets.'],
+  ]],
+  ['Sets, supersets and rest', [
+    ['What are warm-up and drop sets?', 'A warm-up is a lighter set before your real ones. A drop set is one you do straight after with less weight. Both are saved, but only your working sets count towards records and progress.'],
+    ['How do I add a superset?', 'When you build or edit a plan, give the exercises the same superset letter. In typed plans, join them with +, like "Curl 3x12 + Pushdown 3x12". You rest after the last one.'],
+    ['What does AMRAP mean?', '"As many reps as possible": keep going until you can\'t do another good rep, then log how many you did.'],
+    ['How long is the rest timer?', '2 minutes after a working set, 1 minute after a warm-up. To change it, write it in the exercise\'s notes in your plan, like "rest 90 s". You can also add 30 seconds or skip it.'],
+    ['Why didn\'t my phone buzz or beep?', 'Check the switch in Plans, under Settings. Buzzing works on Android only. On iPhone the ringer must be on. The app also has to be open: phones pause web apps in the background.'],
+    ['What is a light day?', 'A planned easy session. Tag it when you finish, and it won\'t count as a drop in your progress.'],
+  ]],
+  ['Progress', [
+    ['What does volume mean?', 'Weight × reps, added up over your working sets. 3 sets of 8 at 60 kg is 1,440 kg. For dumbbells it uses the weight of one.'],
+    ['What is an estimated max?', 'A guess at the most you could lift once, worked out from your best set of up to 12 reps. You didn\'t lift it, so treat it as a trend.'],
+    ['What are "hard sets" per muscle?', 'Your working sets, shared out to the muscles they train. A set counts fully for the main muscle and half for the ones that help. 10 to 20 a week for each muscle is a common target.'],
+    ['It says "Not counted (muscles unknown)". Why?', 'The app didn\'t recognise that exercise\'s name. Open it from Your lifts, tap "Same as…", and pick the lift it really is.'],
+    ['When does a lift count as stalled?', 'After 3 weeks and at least 3 workouts with no new best. Light days don\'t count against you.'],
+    ['If I change or delete a plan, do I lose my progress?', 'No. Your workouts stay in History, and each lift keeps its history when you switch plans.'],
+  ]],
+  ['Plans', [
+    ['Can AI read my plan from a photo?', `Yes, once you're signed in. In Plans, tap Bring yours, then "Photo or messy notes". Check what it read, then tap Save plan. You get ${AI_DAILY_LIMIT} reads a day. The photo goes to an AI service (Google Gemini) to be read, and Lift Log doesn't keep it.`],
+    ['Can I do a different day than the one shown?', 'Yes. On Today, tap "Pick another day".'],
+    ['Can I swap an exercise just for today?', 'Yes. In the workout, tap the swap button on the exercise. Your plan stays the same.'],
+  ]],
+  ['Account, backup and updates', [
+    ['Do I need an account?', 'No, but without one your workouts are only on this phone. Sign in under Account & backup to keep them safe and use them on other devices.'],
+    ['How do I sign in?', 'Enter your email and type the code we send. There\'s no password. If it doesn\'t arrive, check your spam folder.'],
+    ['Who can see my workouts?', 'In the app, only you: each account can read only its own records. The person who runs Lift Log can see account emails and activity counts to keep it working.'],
+    ['How do I get a new version?', 'It updates by itself between workouts. To check now, tap "Check for updates" in Plans, under Settings.'],
+    ['How do I delete everything?', 'Under Account & backup, tap Delete my account. Your account and synced workouts are removed for good.'],
+  ]],
+];
+
+const textOf = (a) => (Array.isArray(a) ? a.join(' ') : a);
+
+export function Help() {
+  const [q, setQ] = useState('');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = ([question, answer]) => { const t = `${question} ${textOf(answer)}`.toLowerCase(); return words.every((w) => t.includes(w)); };
+  const groups = FAQ.map(([title, items]) => [title, items.filter(hit)]).filter(([, items]) => items.length);
+  return (
+    <main class="screen">
+      <header class="row-gap-12">
+        <a class="icon-btn" href={href('plans')} aria-label="Back"><Icon name="back" size={20} /></a>
+        <div class="stack-1">
+          <div class="kicker">How it works</div>
+          <h1 class="title">Help &amp; FAQ</h1>
+        </div>
+      </header>
+      <input class="text-input" type="search" value={q} placeholder="Search, e.g. dumbbell" aria-label="Search help" onInput={(e) => setQ(e.currentTarget.value)} />
+      {groups.length === 0 && <p class="muted body card" role="status">Nothing matches "{q}". Try one word, like "rest" or "plan".</p>}
+      {groups.map(([title, items]) => (
+        <section key={title} class="stack-3" aria-label={title}>
+          <h2 class="h2">{title}</h2>
+          <div class="card list faq">
+            {items.map(([question, answer]) => (
+              <details key={question} class="list-row">
+                <summary><span>{question}</span><Icon name="plus" size={16} strokeWidth={2.2} /></summary>
+                {Array.isArray(answer)
+                  ? <ol class="faq-steps">{answer.map((a) => <li key={a}>{a}</li>)}</ol>
+                  : <p>{answer}</p>}
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+    </main>
+  );
+}

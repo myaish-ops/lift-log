@@ -14,6 +14,7 @@ import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 import { platesFor, usesPlates, defaultBar } from '../domain/plates.js';
 import { liftFor } from '../data/progress.js';
+import { useWakeLock } from '../lib/wakeLock.js';
 
 export function Logger({ id }) {
   const session = useLive(() => loadSession(id), [id]);
@@ -30,6 +31,8 @@ export function Logger({ id }) {
   }, [id]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const keepAwake = useLive(async () => (await getMeta('keepAwake')) ?? true, []);
+  useWakeLock(keepAwake === true && session?.status === 'in_progress');
 
   if (session === undefined || lastTimes === undefined) return <main class="screen" aria-busy="true" />;
   if (session === null) {
@@ -139,18 +142,22 @@ function unlockAudio() {
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch { /* no audio */ }
 }
+/** Three short rising pips: easy to hear over gym music, over in under a second. */
 function beep() {
   try {
     if (!audioCtx) return;
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.5);
-    o.connect(g).connect(audioCtx.destination);
-    o.start();
-    o.stop(audioCtx.currentTime + 0.55);
+    const t0 = audioCtx.currentTime;
+    [[0, 784], [0.22, 988], [0.44, 1319]].forEach(([at, hz]) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.frequency.value = hz;
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + 0.18);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + at);
+      o.stop(t0 + at + 0.2);
+    });
   } catch { /* no audio */ }
 }
 
@@ -168,8 +175,11 @@ function RestTimer() {
   useEffect(() => {
     if (rest && now >= rest.endAt && rang.current !== rest.endAt) {
       rang.current = rest.endAt;
-      beep();
-      navigator.vibrate?.([200, 100, 200]);
+      getMeta('restSound').then((on) => {
+        if (on === false) return;
+        beep();
+        navigator.vibrate?.([200, 100, 200]);
+      });
     }
   }, [now, rest]);
 
@@ -225,6 +235,8 @@ function ExerciseCard({ ex, last, noRest = false }) {
     if (plateKg === null) plateKg = [...ex.sets].reverse().find((x) => x.completed && x.loadKg)?.loadKg ?? null;
   }
   const bar = defaultBar(lift, barSetting ?? 20);
+  // Dumbbells are logged as the weight of one dumbbell.
+  const each = ex.kind === 'weighted' && (lift?.equipment === 'dumbbell' || (!lift && /\b(dumb+ell|db)\b/i.test(ex.name)));
   const plates = plateKg ? platesFor(plateKg, bar) : null;
 
   const repeatLast = async () => {
@@ -287,7 +299,7 @@ function ExerciseCard({ ex, last, noRest = false }) {
 
       <div class={`set-grid head kind-${ex.kind}`} aria-hidden="true">
         <div>Set</div>
-        <div>{unitLabels(ex.kind)[0]}</div>
+        <div>{each ? 'kg each' : unitLabels(ex.kind)[0]}</div>
         <div>{unitLabels(ex.kind)[1]}</div>
         <div>Done</div>
       </div>
@@ -302,6 +314,7 @@ function ExerciseCard({ ex, last, noRest = false }) {
           suggestedKg={steps && workingIndex !== null ? ex.stepLoads?.[workingIndex] ?? null : null}
           rest={set.kind === 'warmup' ? (noRest ? 0 : 60) : rest}
           canRemove={!set.completed}
+          each={each}
         />
       ))}
 
@@ -339,7 +352,7 @@ function fieldsFor(kind) {
 
 const toText = (field, v) => (v === null || v === undefined ? '' : field === 'durationS' ? String(Math.round((v / 60) * 100) / 100) : String(v));
 
-function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove }) {
+function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, each = false }) {
   const [a, b] = fieldsFor(kind);
   const [ta, setTa] = useState(toText(a, set[a]));
   const [tb, setTb] = useState(toText(b, set[b]));
@@ -397,7 +410,7 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove }) 
     return '';
   };
   const aim = step && set.kind === 'working' && !set.completed ? stepHint(step, last, { kind }) : null;
-  const names = { loadKg: 'weight in kilograms', reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
+  const names = { loadKg: each ? 'weight in kilograms, each dumbbell' : 'weight in kilograms', reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
 
   return (
     <div class={`set-grid${set.completed ? ' done' : ''}${set.kind !== 'working' ? ' extra' : ''}`}>

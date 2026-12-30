@@ -8,7 +8,7 @@ import { isComparable, countedSets } from '../domain/sets.js';
 import { weekStartOf, addDays, localDateOf } from '../domain/dates.js';
 import { timeZone, getMeta } from '../data/db.js';
 import { Icon } from '../ui/Icon.jsx';
-import { go } from '../router.js';
+import { go, href } from '../router.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']; // Monday first; rotated to the chosen week start
@@ -18,6 +18,7 @@ export function Today() {
   const weekStartDay = useLive(async () => (await getMeta('weekStart')) ?? 1);
   const resume = useLive(inProgressSession);
   const done = useLive(completedSessions);
+  const draft = useLive(unsavedPlan);
   const [picked, setPicked] = useState(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,8 @@ export function Today() {
     return (
       <main class="screen">
         <Header />
+        <UnsavedPlan draft={draft} />
+        <Guide step={1} />
         <section class="card">
           <div class="kicker">Get started</div>
           <div class="card-title">Choose a plan</div>
@@ -60,6 +63,8 @@ export function Today() {
   return (
     <main class="screen">
       <Header />
+      <UnsavedPlan draft={draft} />
+      {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
       {resume && (
         <section class="card card-accent">
@@ -118,6 +123,49 @@ export function Today() {
         </div>
       </section>
     </main>
+  );
+}
+
+/** A new plan left in the editor without saving (read from a photo, say, then closed). */
+async function unsavedPlan() {
+  const d = (await getMeta('draft:new'))?.draft;
+  const exercises = (d?.days ?? []).reduce((n, day) => n + (day.exercises?.length ?? 0), 0);
+  return exercises ? { name: d.name?.trim() ?? '', days: d.days.length, exercises } : null;
+}
+
+function UnsavedPlan({ draft }) {
+  if (!draft) return null;
+  return (
+    <section class="card card-accent stack-3" aria-label="Unsaved plan">
+      <div class="stack-1">
+        <div class="name">{draft.name ? `"${draft.name}" isn't saved yet` : "Your plan isn't saved yet"}</div>
+        <div class="muted small">{draft.days} {draft.days === 1 ? 'day' : 'days'}, {draft.exercises} exercises. Check it and tap Save plan.</div>
+      </div>
+      <a class="btn-primary" href={href('edit', 'new')}>Finish saving it <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+    </section>
+  );
+}
+
+const GUIDE = ['Add your plan and save it', 'Tap Start workout', 'Enter kg and reps, tick each set, then tap Finish'];
+
+/** Three steps for a new person; gone after the first finished workout. */
+function Guide({ step }) {
+  return (
+    <section class="card stack-3" aria-label="Getting started">
+      <h2 class="h2">New here? Three steps</h2>
+      <ol class="guide">
+        {GUIDE.map((text, i) => {
+          const state = i + 1 < step ? 'done' : i + 1 === step ? 'now' : 'next';
+          return (
+            <li key={text} class={state} aria-current={state === 'now' ? 'step' : undefined}>
+              <span class="guide-dot" aria-hidden="true">{state === 'done' ? <Icon name="check" size={14} strokeWidth={3} /> : i + 1}</span>
+              <span>{text}{state === 'done' && <span class="sr-only"> (done)</span>}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <a class="text-link small" href={href('help')}>How do I log dumbbells, supersets…? See Help</a>
+    </section>
   );
 }
 

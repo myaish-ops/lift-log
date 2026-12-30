@@ -1,6 +1,7 @@
 import { useLive } from '../lib/useLive.js';
-import { loadSession, exposuresFor, setLightDay } from '../data/sessions.js';
-import { sessionVerdict, previousComparable } from '../domain/progression.js';
+import { loadSession, exposuresFor, setLightDay, setFeel, completedSessions } from '../data/sessions.js';
+import { sessionVerdict, previousComparable, whatToBeat } from '../domain/progression.js';
+import { headlineOf, milestonesCrossed, weekLine, feelHint, FEELS } from '../domain/afterWorkout.js';
 import { detectRecords } from '../domain/records.js';
 import { countedSets, fmtKg, summarize } from '../domain/sets.js';
 import { round1 } from '../domain/e1rm.js';
@@ -10,7 +11,7 @@ import { setsLine } from '../data/progress.js';
 import { CountUp } from '../ui/CountUp.jsx';
 import { drawWorkoutCard, shareCard } from '../lib/shareCard.js';
 import { useState } from 'preact/hooks';
-import { getMeta } from '../data/db.js';
+import { db, getMeta } from '../data/db.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const RECORD_NAMES = {
@@ -40,28 +41,42 @@ export function Summary({ id, mode = 'summary' }) {
         records: detectRecords(before, current),
         summary: summarize(current),
         counted: countedSets(current),
+        next: whatToBeat(current, ex.target, { kind: ex.kind }),
       });
     }
-    return { session, rows };
+    return { session, rows, ...(await context(session)) };
   }, [id]);
 
   if (data === undefined) return <main class="screen" aria-busy="true" />;
   if (data === null) return <main class="screen"><p class="muted body">This session no longer exists.</p></main>;
 
-  const { session, rows } = data;
+  const { session, rows, totals, dates, planned: planDays, weekStart, feels } = data;
   const sets = rows.reduce((n, r) => n + r.counted.length, 0);
   const planned = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.kind === 'working').length, 0);
   const mins = session.endedAt ? Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60000) : null;
   const records = rows.flatMap((r) => r.records.map((rec) => ({ ...rec, name: r.ex.name, kind: r.ex.kind })));
   const counts = { progressed: 0, held: 0, dropped: 0 };
   for (const r of rows) if (r.verdict.verdict) counts[r.verdict.verdict] += 1;
+  const headline = headlineOf(counts, records, { lightDay: session.lightDay, firstEver: totals?.index === 0, setsDone: sets });
+  const milestones = mode === 'summary' && totals ? milestonesCrossed(totals.before, totals.after) : [];
+  const week = mode === 'summary' && dates.length ? weekLine(dates, session.localDate, planDays, weekStart) : null;
+  const nextUp = rows.filter((r) => r.counted.length && r.next);
+  const hint = feelHint(feels);
 
   return (
     <main class="screen">
       <header class="stack-4">
         <div class="kicker">{session.dayName} · {dateLabel.format(new Date(`${session.localDate}T12:00:00`))}</div>
         <h1 class="title">{mode === 'summary' ? 'Workout complete' : 'Session'}</h1>
+        <p class="headline" id="headline">{headline}</p>
       </header>
+
+      {(week || milestones.length > 0) && (
+        <section class="stack-3" aria-label="Your week">
+          {week && <div class="week-line"><Icon name="flame" size={16} /><span>{week.text}</span></div>}
+          {milestones.map((m) => <div key={m} class="milestone" role="status"><Icon name="star" size={16} /><span>{m}</span></div>)}
+        </section>
+      )}
 
       <div class="tiles">
         <div class="tile"><div class="tile-num"><CountUp value={sets} /><span class="tile-unit"> /{planned}</span></div><div class="tile-label"><Icon name="list" size={13} />Working sets</div></div>
@@ -93,7 +108,7 @@ export function Summary({ id, mode = 'summary' }) {
 
       <div class="row-between">
         <h2 class="h2">Against last time</h2>
-        <div class="muted small">{counts.progressed} up · {counts.held} held · {counts.dropped} down</div>
+        {counts.progressed + counts.held + counts.dropped > 0 && <div class="muted small">{counts.progressed} up · {counts.held} held · {counts.dropped} down</div>}
       </div>
       <section class="card list">
         {rows.map((r) => (
@@ -107,6 +122,35 @@ export function Summary({ id, mode = 'summary' }) {
           </div>
         ))}
       </section>
+
+      {sets > 0 && (session.lightDay ? (
+        <p class="muted small card next-up">Next time: back to your usual weights.</p>
+      ) : nextUp.length > 0 && (
+        <section class="stack-3" aria-labelledby="next-h">
+          <h2 class="h2" id="next-h">Next time</h2>
+          <div class="card list">
+            {nextUp.map((r) => (
+              <div key={r.ex.id} class="list-row stack-1">
+                <div class="name">{r.ex.name}</div>
+                <div class="small next-aim">{r.next.text}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      {sets > 0 && (
+        <section class="card stack-3" aria-labelledby="feel-h">
+          <h2 class="h2" id="feel-h">How did it feel?</h2>
+          <div class="segmented feel" role="radiogroup" aria-labelledby="feel-h">
+            {FEELS.map(([k, label]) => (
+              <button key={k} role="radio" aria-checked={session.feel === k} class={session.feel === k ? 'on' : ''}
+                onClick={() => setFeel(id, session.feel === k ? null : k)}>{label}</button>
+            ))}
+          </div>
+          {session.feel && <p class="muted small" role="status">{hint || 'Saved. The app looks at how your last sessions of this day felt.'}</p>}
+        </section>
+      )}
 
       <div class="row-gap-8">
         <button class="btn-secondary grow" aria-pressed={session.lightDay} onClick={() => setLightDay(id, !session.lightDay)}>
@@ -122,6 +166,32 @@ export function Summary({ id, mode = 'summary' }) {
       {sets > 0 && <ShareWorkout session={session} rows={rows} records={records} sets={sets} mins={mins} />}
     </main>
   );
+}
+
+/** Totals before and after this workout, the dates for the week line, and how this day felt lately. */
+async function context(session) {
+  const order = (await completedSessions()).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
+  const index = order.findIndex((s) => s.id === session.id);
+  if (index < 0) return { totals: null, dates: [], planned: 0, weekStart: 1, feels: [session.feel] };
+  const upTo = order.slice(0, index + 1);
+  const ids = new Set(upTo.map((s) => s.id));
+  const [sets, exercises, weekStart, days] = await Promise.all([
+    db.sets.toArray(),
+    db.sessionExercises.toArray(),
+    getMeta('weekStart'),
+    session.planVersionId ? db.planDays.filter((d) => d.versionId === session.planVersionId).count() : 0,
+  ]);
+  const kindOf = new Map(exercises.map((e) => [e.id, e.kind]));
+  const add = (t, x) => ({ ...t, sets: t.sets + 1, kg: t.kg + (kindOf.get(x.sessionExerciseId) === 'weighted' ? (x.loadKg ?? 0) * (x.reps ?? 0) : 0) });
+  let before = { workouts: index, sets: 0, kg: 0 };
+  let mine = { sets: 0, kg: 0 };
+  for (const x of sets) {
+    if (!x.completed || x.kind !== 'working' || !ids.has(x.sessionId)) continue;
+    if (x.sessionId === session.id) mine = add(mine, x); else before = add(before, x);
+  }
+  const after = { workouts: index + 1, sets: before.sets + mine.sets, kg: before.kg + mine.kg };
+  const sameDay = upTo.filter((s) => (session.planDayId ? s.planDayId === session.planDayId : s.dayName === session.dayName));
+  return { totals: { index, before, after }, dates: upTo.map((s) => s.localDate), planned: days, weekStart: weekStart ?? 1, feels: sameDay.map((s) => s.feel) };
 }
 
 function recordValue(r, v) {

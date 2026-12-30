@@ -581,3 +581,60 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 }
 .update-pill svg { flex: none; }
 body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+
+/* Workout done: headline, week line, milestones, next time, how it felt */
+.headline { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; color: var(--accent); }
+.week-line, .milestone { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--radius-m); font-weight: 600; font-size: 15px; }
+.week-line { background: var(--surface); border: 1px solid var(--line); }
+.week-line svg { color: var(--accent); flex: none; }
+.milestone { background: var(--accent-tint); border: 1px solid var(--accent-line); color: var(--text); }
+.milestone svg { color: var(--accent); flex: none; }
+.next-aim { color: var(--accent); font-weight: 600; }
+.next-up { padding: 14px 16px; margin: 0; }
+.segmented.feel button { min-height: 44px; font-weight: 700; }
+.segmented.feel button.on { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .milestone { animation: record-in 0.5s var(--ease-out, ease-out) both; }
+}
+
+/* Settings switches */
+.switches { border: 0; padding: 0; margin: 0; display: grid; gap: 2px; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-size: 15px; }
+.switch-row input[type=checkbox] {
+  appearance: none; -webkit-appearance: none; flex: none; width: 50px; height: 30px; border-radius: 999px; margin: 0;
+  background: var(--surface-2); border: 1px solid var(--line-strong); position: relative; cursor: pointer; transition: background 0.15s;
+}
+.switch-row input[type=checkbox]::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--text-muted); transition: transform 0.15s, background 0.15s;
+}
+.switch-row input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.switch-row input[type=checkbox]:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.switch-row input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* First-time guide */
+.guide { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.guide li { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 15px; line-height: 1.35; }
+.guide li.now { color: var(--text); font-weight: 700; }
+.guide-dot { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 1px solid var(--line-strong); }
+.guide .now .guide-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.guide .done .guide-dot { color: var(--accent); border-color: var(--accent-line); background: var(--accent-tint); }
+
+/* Help & FAQ */
+.faq details.list-row { padding: 0; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 12px 0; font-weight: 600; font-size: 15px; line-height: 1.35; cursor: pointer; list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary svg { flex: none; color: var(--text-muted); transition: transform 0.15s; }
+.faq details[open] summary svg { transform: rotate(45deg); }
+.faq summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 8px; }
+.faq details > p, .faq-steps { margin: 0; padding: 0 0 16px; color: var(--text-muted); font-size: 15px; line-height: 1.5; }
+.faq-steps { padding-left: 20px; display: grid; gap: 6px; }
+
+/* Body weight */
+.bw-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bw-form .text-input { min-width: 0; width: 100%; box-sizing: border-box; }
+@media (max-width: 360px) { .bw-form { grid-template-columns: minmax(0, 1fr); } }
+
+/* Icons keep their size beside long text. */
+.tile-label > svg, .link-row > svg, .week-line > svg { flex: none; }
+.card-accent > p { margin: 0; }
+.btn-small:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

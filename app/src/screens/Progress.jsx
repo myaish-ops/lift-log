@@ -17,6 +17,8 @@ import { BodyMap } from '../ui/BodyMap.jsx';
 import { drawLiftCard, shareCard } from '../lib/shareCard.js';
 import { Icon } from '../ui/Icon.jsx';
 import { ExercisePicker } from '../ui/ExercisePicker.jsx';
+import { BodyWeight } from '../ui/BodyWeight.jsx';
+import { stalledLift } from '../domain/stalled.js';
 import { href, go } from '../router.js';
 
 export const SET_TARGET = { min: 10, max: 20 };
@@ -72,6 +74,7 @@ export function Progress() {
   const [which, setWhich] = useState('this');
   if (data === undefined) return <main class="screen" aria-busy="true" />;
   const { training, weekStart, custom } = data;
+  const today = localDateOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   if (training.length === 0) {
     return (
@@ -81,11 +84,11 @@ export function Progress() {
           <p class="body">Finish a workout and your progress shows up here: this week's totals, sets per muscle and a chart for every lift.</p>
           <a class="btn-secondary" href={href('today')}>Go to today's workout</a>
         </section>
+        <BodyWeight today={today} />
       </main>
     );
   }
 
-  const today = localDateOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
   const thisWeek = weekStartOf(today, weekStart);
   const lastWeek = addDays(thisWeek, -7);
   const totals = totalsByPeriod(training, { period: 'week', weekStart });
@@ -116,6 +119,7 @@ export function Progress() {
   for (const s of training) for (const ex of s.exercises) if (muscleMap.get(ex.exerciseId)?.length === 0 && !knownCardio(ex.exerciseId) && countedSets(ex).length) unmatched.add(ex.name);
 
   const lifts = liftsFrom(training, custom);
+  const stalled = lifts.map((l) => ({ lift: l, stall: stalledLift(l, today) })).filter((x) => x.stall);
   const [mins, minsUnit] = hm(minutesByWeek.get(thisWeek) ?? 0);
 
   return (
@@ -160,6 +164,24 @@ export function Progress() {
         {unmatched.size > 0 && <p class="muted small">Not counted (muscles unknown): {[...unmatched].join(', ')}. Use "Same as…" on the exercise to link it to a known lift.</p>}
       </section>
 
+      {stalled.length > 0 && (
+        <section class="stack-4" aria-labelledby="stall-h">
+          <h2 class="h2" id="stall-h">Could use a push</h2>
+          <div class="card list">
+            {stalled.map(({ lift: l, stall }) => (
+              <a key={l.key} class="list-row row-between link-row" href={href('exercise', encodeURIComponent(l.key))}>
+                <div class="stack-1">
+                  <div class="name">{l.name}</div>
+                  <div class="muted small">No new best in {stall.weeks} weeks</div>
+                  <div class="small">{stall.tip}</div>
+                </div>
+                <Icon name="arrowRight" size={18} />
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section class="stack-4" aria-labelledby="lifts-h">
         <h2 class="h2" id="lifts-h">Your lifts</h2>
         <div class="card list">
@@ -195,6 +217,8 @@ export function Progress() {
           })}
         </div>
       </section>
+
+      <BodyWeight today={today} />
     </main>
   );
 }
@@ -290,11 +314,19 @@ export function ExerciseProgress({ id }) {
     .map((k) => ({ key: k, name: training.flatMap((s) => s.exercises).filter((e) => e.rawKey === k).at(-1)?.name ?? k }));
   const others = lifts.filter((l) => l.key !== key);
   const recent = [...lift.exposures].reverse().slice(0, 8);
+  const stall = stalledLift(lift, localDateOf(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone));
 
   return (
     <main class="screen">
       <Header kicker={muscles.length ? muscles.join(' · ') : 'Exercise'} title={lift.name} back={href('progress')} />
       {lift.names.some((n) => n !== lift.name) && <p class="muted small">Also logged as: {lift.names.filter((n) => n !== lift.name).join(', ')}.</p>}
+
+      {stall && (
+        <section class="card stack-2" aria-label="Stalled">
+          <div class="name">No new best in {stall.weeks} weeks</div>
+          <p class="muted small">{stall.workouts} workouts since your best on {fmtDay(stall.since)}. {stall.tip}</p>
+        </section>
+      )}
 
       <section class="card stack-4" aria-labelledby="trend-h">
         <div class="row-between head-row">

@@ -19,6 +19,14 @@ export const SYNCED = [
   { table: 'exercises', pk: 'key' },
 ];
 export const SYNCED_SETTINGS = ['activePlanId', 'weekStart', 'exerciseLinks', 'accent', 'barKg', 'shareName'];
+/** Body weight: one setting per day ("bw:2026-12-30"), so two phones can each add days without clashing. */
+export const WEIGHT_PREFIX = 'bw:';
+export const isSyncedSetting = (key) => SYNCED_SETTINGS.includes(key) || String(key).startsWith(WEIGHT_PREFIX);
+/**
+ * Settings the app never deletes (a removed weight is saved as empty instead). If the cloud says one
+ * was deleted, an older version of the app did it, because it didn't know the setting: keep ours.
+ */
+export const neverDeleted = (kind, id) => kind === 'settings' && (id === 'shareName' || String(id).startsWith(WEIGHT_PREFIX));
 
 /** A fast 53-bit string hash (cyrb53), as a short string. */
 export function hashText(str) {
@@ -64,7 +72,11 @@ export function planPush(local, known) {
   for (const key of known.keys()) {
     if (!present.has(key)) {
       const i = key.indexOf(':');
-      deletes.push({ kind: key.slice(0, i), id: key.slice(i + 1) });
+      const kind = key.slice(0, i);
+      const id = key.slice(i + 1);
+      // A setting this version doesn't know came from a newer one on another phone: leave it alone.
+      if (kind === 'settings' && !isSyncedSetting(id)) continue;
+      deletes.push({ kind, id });
     }
   }
   return { upserts, deletes };
@@ -75,11 +87,12 @@ export function planPush(local, known) {
  * @param {{kind,id,data,deleted}[]} remote
  * @param {(kind:string, id:string) => object|undefined} localRow the phone's current record
  * @param {Map<string,string>} known stateKey → fingerprint last synced
- * @returns {{ puts: {kind,id,row,hash}[], removes: {kind,id}[], kept: number }}
+ * @returns {{ puts: {kind,id,row,hash}[], removes: {kind,id}[], resend: {kind,id}[], kept: number }}
  */
 export function planPull(remote, localRow, known) {
   const puts = [];
   const removes = [];
+  const resend = [];
   let kept = 0;
   for (const r of remote) {
     const key = stateKey(r.kind, r.id);
@@ -87,13 +100,14 @@ export function planPull(remote, localRow, known) {
     const changedHere = mine !== undefined && known.get(key) !== fingerprint(mine);
     if (changedHere) { kept += 1; continue; } // the phone's newer version goes up next push
     if (r.deleted) {
+      if (mine !== undefined && neverDeleted(r.kind, r.id)) { resend.push({ kind: r.kind, id: r.id }); kept += 1; continue; }
       if (mine !== undefined || known.has(key)) removes.push({ kind: r.kind, id: r.id });
     } else if (r.data && typeof r.data === 'object') {
       const hash = fingerprint(r.data);
       if (known.get(key) !== hash || mine === undefined) puts.push({ kind: r.kind, id: r.id, row: r.data, hash });
     }
   }
-  return { puts, removes, kept };
+  return { puts, removes, resend, kept };
 }
 
 /** Rows for the cloud table. */
