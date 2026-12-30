@@ -1,6 +1,6 @@
 // Opened from a shared link: a look at the plan, and one button to use it.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { decodePlan, encodePlan, planUrl } from '../lib/planLink.js';
+import { decodePlan, encodePlan, planUrl, shareMessage } from '../lib/planLink.js';
 import { liftFor } from '../data/progress.js';
 import { savePlan, listPlans, loadPlan, planToDraft } from '../data/plans.js';
 import { useLive } from '../lib/useLive.js';
@@ -125,22 +125,39 @@ export function PlanDays({ draft }) {
   );
 }
 
-/** "Share plan" on a plan's page: the share sheet on phones, copy to the clipboard elsewhere. */
+/** On a plan's page: the share sheet on phones, and "Copy link" everywhere. */
 export function SharePlanButton({ makeDraft, name }) {
   const [note, setNote] = useState('');
   const [link, setLink] = useState('');
+  const draft = JSON.stringify(makeDraft());
+  const ready = useRef('');
+  // Made before the tap: iPhones only allow copying straight after one.
+  useEffect(() => {
+    let live = true;
+    ready.current = '';
+    encodePlan(JSON.parse(draft)).then((p) => { if (live) ready.current = planUrl(p); });
+    return () => { live = false; };
+  }, [draft]);
+  const makeUrl = async () => ready.current || planUrl(await encodePlan(JSON.parse(draft)));
+  const canShare = !!navigator.share && window.matchMedia?.('(pointer: coarse)').matches;
+
+  const copy = async () => {
+    const url = ready.current || await makeUrl();
+    try { await navigator.clipboard.writeText(url); setLink(''); setNote('Link copied. Paste it in a message.'); } catch { setLink(url); setNote('Copy this link:'); }
+  };
   const share = async () => {
     setNote('');
-    const url = planUrl(await encodePlan(makeDraft()));
-    const touch = window.matchMedia?.('(pointer: coarse)').matches;
-    if (touch && navigator.share) {
-      try { await navigator.share({ title: `${name} · Lift Log`, text: `My workout plan "${name}" on Lift Log:`, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
-    }
-    try { await navigator.clipboard.writeText(url); setNote('Link copied. Paste it in a message.'); } catch { setLink(url); setNote('Copy this link:'); }
+    const url = ready.current || await makeUrl();
+    // The link goes inside the message. Given separately, "Copy" in the iPhone's share sheet kept the
+    // words and dropped the link.
+    try { await navigator.share({ text: shareMessage(name, url) }); } catch (e) { if (e?.name !== 'AbortError') await copy(); }
   };
   return (
     <div class="stack-3">
-      <button class="btn-secondary" onClick={share}><Icon name="link" size={16} />Share this plan</button>
+      <div class="row-pair">
+        {canShare && <button class="btn-secondary grow" onClick={share}><Icon name="upload" size={16} />Share this plan</button>}
+        <button class="btn-secondary grow" onClick={copy}><Icon name="link" size={16} />{canShare ? 'Copy link' : 'Copy plan link'}</button>
+      </div>
       <p class="muted small" role="status">{note || 'Sends a link with the plan and its notes. The workouts you\'ve logged are never included.'}</p>
       {link && <input class="text-input" readOnly value={link} aria-label="Plan link" onFocus={(e) => e.currentTarget.select()} />}
     </div>

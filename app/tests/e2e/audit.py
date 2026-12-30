@@ -158,7 +158,7 @@ with sync_playwright() as p:
         pg.goto(U + '/#/progress'); pg.get_by_role('link', name=re.compile('Monthly recap')).click(); audit('recap')
         pg.goto(U + '/#/plans'); pg.locator('[aria-label="Your plans"] .link-card').first.click()
         pg.evaluate("() => { navigator.clipboard.writeText = async (t) => { window.__link = t; }; }")
-        pg.get_by_role('button', name='Share this plan').click(); pg.wait_for_function('() => window.__link'); audit('plan-shared')
+        pg.get_by_role('button', name=re.compile('Copy (plan )?link')).click(); pg.wait_for_function('() => window.__link'); audit('plan-shared')
         link = pg.evaluate('() => window.__link')
         pg.goto(link); expect(pg.get_by_text('You already have this plan')).to_be_visible(); audit('shared-have')
         pg.goto(U + '/#/plans'); pg.locator('[aria-label="Your plans"] .link-card').first.click(); pg.get_by_role('link', name=re.compile('Edit')).first.click()

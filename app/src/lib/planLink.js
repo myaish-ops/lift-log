@@ -142,3 +142,10 @@ export const planUrl = (payload, origin = window.location.origin) => `${origin}/
 export function payloadIn(message) {
   return String(message ?? '').match(/#\/shared\/([\w-]+)/)?.[1] ?? null;
 }
+
+/** What "Share this plan" sends: one piece of text, so the link can't get separated from it. */
+export const shareMessage = (name, url) => `My workout plan "${name}" on Lift Log:\n${url}`;
+
+/** A pasted plan message whose link got lost on the way (earlier versions could do that when copied). */
+export const lostLink = (message) => !payloadIn(message)
+  && (/^\s*My workout plan ".*" on Lift Log:?\s*$/is.test(message) || /^\s*https?:\/\/\S*lift-log\S*\s*$/i.test(message));

@@ -55,3 +55,13 @@ test('a tiny link that unpacks to something huge is refused', async () => {
   const packed = Buffer.from(await new Response(new Blob([bomb]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()).toString('base64url');
   assert.equal((await decodePlan(`z${packed}E`)).ok, false);
 });
+
+test('the shared message carries the link, and a message that lost it is recognised', async () => {
+  const { shareMessage, lostLink, payloadIn: find } = await import('../../src/lib/planLink.js');
+  const msg = shareMessage('2027 programme', 'https://lift-log-v2.netlify.app/#/shared/zAbc-_9');
+  assert.equal(find(msg), 'zAbc-_9');
+  assert.equal(lostLink(msg), false);
+  assert.equal(lostLink('My workout plan "2027 programme" on Lift Log:'), true);
+  assert.equal(lostLink('https://lift-log-v2.netlify.app/'), true);
+  assert.equal(lostLink('Monday\nBench press 3x8'), false);
+});

@@ -95,7 +95,7 @@ with sync_playwright() as p:
         probe(f'recap address "{r}" does not crash', pg.locator('main').inner_text().strip() != '')
     # share link, then Back should not land on the shared plan and copy it twice
     pg.goto(U + '/#/plans'); pg.locator('[aria-label="Your plans"] .link-card').first.click()
-    pg.get_by_role('button', name='Share this plan').click(); pg.wait_for_timeout(400)
+    pg.get_by_role('button', name=re.compile('Copy (plan )?link')).click(); pg.wait_for_timeout(400)
     link = re.search(r'https?://\S+', pg.evaluate('() => navigator.clipboard.readText()')).group(0)
     ctx.close()
     ctx, pg = page(b); pg.goto(U + '/#/today'); pg.wait_for_timeout(200); pg.goto(link)
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     # an older iPhone: no CompressionStream
     ctx, pg = page(b, init='delete window.CompressionStream; delete window.DecompressionStream;')
     plan(pg, 'Day 1:\nSquat 3x5\nBench press 3x8', 'Old phone')
-    pg.get_by_role('button', name='Share this plan').click(); pg.wait_for_timeout(300)
+    pg.get_by_role('button', name=re.compile('Copy (plan )?link')).click(); pg.wait_for_timeout(300)
     l2 = re.search(r'https?://\S+', pg.evaluate('() => navigator.clipboard.readText()')).group(0)
     ctx.close(); ctx, pg = page(b); pg.goto(l2); expect(pg.get_by_role('button', name='Use this plan')).to_be_visible()
     probe('a link made on an old iPhone opens', True); ctx.close()

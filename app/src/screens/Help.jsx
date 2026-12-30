@@ -44,7 +44,7 @@ const FAQ = [
   ]],
   ['Plans', [
     ['Can AI read my plan from a photo?', `Yes, once you're signed in. In Plans, tap Bring yours, then "Photo or messy notes". Check what it read, then tap Save plan. You get ${AI_DAILY_LIMIT} reads a day. The photo goes to an AI service (Google Gemini) to be read, and Lift Log doesn't keep it.`],
-    ['How do I share my plan with a friend?', ['Open the plan in Plans and tap "Share this plan".', 'Send the link, on WhatsApp for example.', 'They open it, look it over and tap "Use this plan". They get their own copy, and don\'t need an account.', 'The link holds the plan and its notes, never the workouts you\'ve logged. Anyone with the link can see the plan.']],
+    ['How do I share my plan with a friend?', ['Open the plan in Plans and tap "Share this plan" or "Copy link".', 'Send it, on WhatsApp for example.', 'They open it, look it over and tap "Use this plan". They get their own copy, and don\'t need an account.', 'The link holds the plan and its notes, never the workouts you\'ve logged. Anyone with the link can see the plan.']],
     ['Can I do a different day than the one shown?', 'Yes. On Today, tap "Pick another day".'],
     ['Can I swap an exercise just for today?', 'Yes. In the workout, tap the three dots on the exercise, then Swap. Your plan stays the same.'],
     ['A machine is taken. Can I change the order?', 'Yes. Tap the three dots, then "Move down" or "Do it last". You can also skip it for today.'],

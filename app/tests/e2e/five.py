@@ -115,7 +115,7 @@ def main():
         expect(pg.get_by_text('Your plan is saved')).to_be_visible()
         pg.goto(U + '/#/plans')
         pg.locator('a.link-card', has_text='5-day plan').click()
-        pg.get_by_role('button', name='Share this plan').click()
+        pg.get_by_role('button', name=re.compile('Copy (plan )?link')).click()
         pg.wait_for_timeout(500)
         clip = pg.evaluate('() => navigator.clipboard.readText()')
         link = re.search(r'https?://\S+', clip).group(0)

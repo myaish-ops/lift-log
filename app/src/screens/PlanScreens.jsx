@@ -4,7 +4,7 @@ import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
 import { SharePlanButton } from './SharedPlan.jsx';
-import { payloadIn } from '../lib/planLink.js';
+import { lostLink, payloadIn } from '../lib/planLink.js';
 import { BarSettings } from '../ui/BarWeight.jsx';
 import { UnitSetting, PlateSettings } from '../ui/UnitSettings.jsx';
 import { useUnits } from '../data/units.js';
@@ -664,6 +664,7 @@ export function ImportPlan() {
     // A shared plan's link pasted here opens that plan.
     const shared = payloadIn(text);
     if (shared) { go('shared', shared); return; }
+    if (lostLink(text)) { setError('The plan\'s link is missing here. Open the plan, tap "Copy link", and paste that.'); return; }
     const custom = await listCustomExercises();
     const { draft, issues } = draftFromText(text, custom);
     await openInEditor(draft, issues, 'text', '', text);
