@@ -77,7 +77,22 @@ export async function checkForUpdates() {
   const incoming = registration.installing;
   if (incoming && !(await installed(incoming, 30000))) return 'error';
   if (registration.waiting) return applyUpdate() ? 'updating' : 'error';
+  // The new version can already be installed while this page is still the old one: open it again.
+  if (await pageIsOld()) { window.location.reload(); return 'updating'; }
   return 'latest';
+}
+
+const mainScript = (html) => html.match(/assets\/index-[\w-]+\.js/)?.[0] ?? null;
+
+/** Whether the installed version would load a different app than the one on screen. */
+async function pageIsOld() {
+  try {
+    const mine = mainScript(document.querySelector('script[src*="assets/index-"]')?.src ?? '');
+    const installed = mainScript(await (await fetch('/index.html')).text());
+    return !!mine && !!installed && mine !== installed;
+  } catch {
+    return false;
+  }
 }
 
 export function startUpdates() {

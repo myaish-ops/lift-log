@@ -92,6 +92,15 @@ def main():
             pg.wait_for_selector('.app-version')
             check(a_version in version_text(pg), 'Check for updates found the newer build and switched to it')
 
+            # The page is an old one but the newer version is already installed: reload, don't say "latest".
+            pg.evaluate("""() => { const el = document.querySelector('script[src*="assets/index-"]'); el.setAttribute('src', '/assets/index-OLDOLD00.js'); }""")
+            with pg.expect_navigation(timeout=20000):
+                pg.get_by_role('button', name='Check for updates').click()
+            pg.wait_for_selector('.app-version')
+            pg.get_by_role('button', name='Check for updates').click()
+            expect(pg.get_by_role('status').filter(has_text='latest')).to_be_visible(timeout=20000)
+            check(True, 'an old page with the new version installed reloads once, then says "latest"')
+
             ctx.set_offline(True)
             pg.get_by_role('button', name='Check for updates').click()
             expect(pg.get_by_role('status').filter(has_text='offline')).to_be_visible(timeout=10000)
