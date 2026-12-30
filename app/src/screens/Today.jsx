@@ -2,14 +2,15 @@ import { useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { loadActivePlan } from '../data/plans.js';
 import { startSession, completedSessions, inProgressSession, exposuresFor } from '../data/sessions.js';
-import { nextDayPosition, formatTarget } from '../domain/workout.js';
+import { formatTarget } from '../domain/workout.js';
+import { todaysDay, WEEKDAY } from '../domain/schedule.js';
 import { formatSteps } from '../domain/pyramid.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
 import { fmtW } from '../domain/units.js';
 import { loadUnits } from '../data/units.js';
 import { historyKey } from '../data/library.js';
-import { weekStartOf, addDays, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
+import { weekStartOf, addDays, dayOfWeek, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
 import { timeZone, getMeta, setMeta } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
 import { downloadBackup } from '../data/backup.js';
@@ -27,13 +28,14 @@ export function Today() {
   const resume = useLive(inProgressSession);
   const done = useLive(completedSessions);
   const draft = useLive(unsavedPlan);
+  const answers = useLive(async () => (await getMeta('missedDays')) ?? null);
   const [picked, setPicked] = useState(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const today = localDateOf(new Date(), timeZone());
 
-  if (plan === undefined || done === undefined || weekStartDay === undefined) return <main class="screen" aria-busy="true" />;
+  if (plan === undefined || done === undefined || weekStartDay === undefined || answers === undefined) return <main class="screen" aria-busy="true" />;
 
   if (!plan) {
     return (
@@ -55,13 +57,26 @@ export function Today() {
     );
   }
 
-  const lastForPlan = done.find((s) => s.planId === plan.id);
-  const nextPos = nextDayPosition(plan.days.length, lastForPlan?.dayPosition ?? null);
-  const day = plan.days[picked ?? nextPos];
+  const plansDay = todaysDay({
+    planId: plan.id, days: plan.days, planFrom: localDateOf(plan.createdAt, timeZone()), sessions: done, today, weekStart: weekStartDay, answers,
+  });
+  // A workout already under way, or a day they picked themselves, comes before asking about a missed one.
+  const ask = resume || picked !== null ? null : plansDay.ask;
+  const missed = ask ? plansDay.missed[0] : null;
+  const nextPos = plansDay.position;
+  const day = plan.days[picked ?? missed?.position ?? nextPos];
+  const answer = (what) => setMeta('missedDays', { ...(answers?.planId === plan.id ? answers : {}), planId: plan.id, [what]: today });
 
   const start = async () => {
     setBusy(true);
     try { go('log', await startSession(plan, day)); } finally { setBusy(false); }
+  };
+  const tag = (d) => {
+    if (!plansDay.byWeekday) return d.position === nextPos ? ' · next in rotation' : '';
+    if (plansDay.isToday && d.position === nextPos) return ' · today';
+    if (plansDay.missed.some((m) => m.position === d.position)) return ' · missed';
+    if (plansDay.donePositions.includes(d.position)) return ' · done this week';
+    return d.position === nextPos ? ' · next' : '';
   };
 
   const weekStart = weekStartOf(today, weekStartDay);
@@ -86,14 +101,23 @@ export function Today() {
         </section>
       )}
 
-      <section class="card">
+      <section class={`card${ask ? ' card-accent' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
         <div class="row-between">
-          <div class="kicker row-gap"><Icon name="rotate" size={13} strokeWidth={2.2} />{picked === null ? 'Next up' : 'Picked'} · Day {day.position + 1} of {plan.days.length}</div>
+          <div class="kicker row-gap"><Icon name="rotate" size={13} strokeWidth={2.2} />{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
           <div class="muted small">{breakable(plan.name)}</div>
         </div>
         <div class="card-title big">{breakable(day.name)}</div>
         <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {daySets} {daySets === 1 ? 'set' : 'sets'}</div>
-        {!resume && (
+        {ask === 'missed' && <p class="body">You missed {WEEKDAY[missed.weekday]}'s workout. Do it now, or go on to {WEEKDAY[dayOfWeek(today)]}'s? You can still catch up on a free day.</p>}
+        {ask === 'open' && <p class="body">Nothing planned today, and {WEEKDAY[missed.weekday]}'s workout is still open this week. Do it today?</p>}
+        {!ask && picked === null && !resume && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one.</p>}
+        {ask && (
+          <div class="row-pair">
+            <button class="btn-primary grow" disabled={busy} onClick={start}>{ask === 'missed' ? 'Do it now' : 'Do it today'}</button>
+            <button class="btn-secondary grow" onClick={() => answer(ask === 'missed' ? 'later' : 'dropped')}>{ask === 'missed' ? `Go to ${WEEKDAY[dayOfWeek(today)]}` : 'Skip for this week'}</button>
+          </div>
+        )}
+        {!resume && !ask && (
           <button class="btn-primary" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </button>
@@ -108,10 +132,10 @@ export function Today() {
                 key={d.id}
                 role="listitem"
                 class={`choice${d.position === day.position ? ' choice-on' : ''}`}
-                onClick={() => { setPicked(d.position === nextPos ? null : d.position); setPicking(false); }}
+                onClick={() => { setPicked(d.position === nextPos && !plansDay.ask ? null : d.position); setPicking(false); }}
               >
                 <span class="choice-name">{d.name}</span>
-                <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{d.position === nextPos ? ' · next in rotation' : ''}</span>
+                <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{tag(d)}</span>
               </button>
             ))}
           </div>

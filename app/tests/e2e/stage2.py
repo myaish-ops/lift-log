@@ -4,7 +4,7 @@ import re, sys
 from playwright.sync_api import sync_playwright, expect
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from fixtures import load_2027
+from fixtures import load_2027, pick_day
 URL = os.environ.get("LIFTLOG_URL", "http://localhost:4173")
 errors = []
 with sync_playwright() as p:
@@ -13,9 +13,9 @@ with sync_playwright() as p:
     pg = ctx.new_page()
     pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: errors.append(str(e)))
-    load_2027(pg, URL)
+    load_2027(pg, URL); pick_day(pg, "Monday")
     expect(pg.get_by_text("Monday – Upper (upper chest + lats)")).to_be_visible()
-    expect(pg.get_by_text("Next up · Day 1 of 5")).to_be_visible()
+    expect(pg.get_by_text(" · Day 1 of 5")).to_be_visible()
     pg.get_by_role("button", name="Start workout").click()
     expect(pg.get_by_role("heading", name="Incline dumbbell press")).to_be_visible()
     card = pg.get_by_role("region", name="Incline dumbbell press")

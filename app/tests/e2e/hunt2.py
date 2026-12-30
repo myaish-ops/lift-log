@@ -69,6 +69,7 @@ with sync_playwright() as p:
     # ---- the live app, upgraded in place with data
     cd, d = phone(False)
     plan(d, U3, 'Day 1:\nBarbell bench press 2x8\nDumbbell curl 2x10', 'Up'); d.goto(U3 + '/#/today'); d.get_by_role('button', name='Start workout').click(); d.wait_for_url('**/#/log/**')
+    d.wait_for_timeout(300)  # 2.0.0 loses a weight typed the instant the workout opens (fixed in 2.2.2)
     log(d, 'Barbell bench press', 1, 60, 8); before = rows(d, 'sets')
     w3['path'] = NEW; d.reload(); expect(d.get_by_role('region', name='Barbell bench press')).to_be_visible()
     probe('updating mid-workout keeps every set', sorted(x['id'] for x in rows(d, 'sets')) == sorted(x['id'] for x in before) and [x['loadKg'] for x in rows(d, 'sets') if x['completed']] == [60])

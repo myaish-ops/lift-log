@@ -27,3 +27,8 @@ def load_2027(pg, url):
     pg.wait_for_function("() => location.hash.startsWith('#/plan/')")
     pg.goto(f'{url}/#/today')
     pg.get_by_role('button', name='Start workout').wait_for()
+
+def pick_day(pg, name):
+    """Shows a day of the plan on Today, whatever weekday the test runs on."""
+    pg.get_by_role('button', name='Pick another day').click()
+    pg.get_by_role('listitem').filter(has_text=name).click()

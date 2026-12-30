@@ -114,7 +114,7 @@ with sync_playwright() as p:
     pg.clock.resume()
 
     load_2027(pg, U)
-    check(pg.get_by_text('Next up · Day 1 of 5').is_visible(), 'plan loaded, Day 1 next')
+    check(pg.get_by_text('Today · Day 1 of 5').is_visible(), 'plan loaded, Day 1 next')
 
     # ---- Week 1: three workouts, plain
     s1 = do_workout(pg, START, 0)
