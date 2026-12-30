@@ -52,7 +52,7 @@ export function History({ filter = null }) {
         </a>
       )}
       {!filter && (
-        <div class="row-gap-8">
+        <div class="row-pair">
           <a class="btn-secondary grow" href={href('missed')}><Icon name="plus" size={16} strokeWidth={2.2} />Missed workout</a>
           <a class="btn-secondary grow" href={href('bring')}><Icon name="upload" size={16} />From another app</a>
         </div>
@@ -88,7 +88,7 @@ export function History({ filter = null }) {
                     <a key={s.id} class="list-row row-between link-row" href={href('session', s.id)}>
                       <div class="stack-1">
                         <div class="name">{s.dayName}</div>
-                        <div class="muted small">{shortDate.format(new Date(`${s.date}T12:00:00`))} · {ex ? setsLine(ex, units.of(key)) : `${working(s)} sets`}{s.lightDay ? ' · light day' : ''}</div>
+                        <div class="muted small">{shortDate.format(new Date(`${s.date}T12:00:00`))} · {ex ? setsLine(ex, units.of(key)) : `${working(s)} ${working(s) === 1 ? 'set' : 'sets'}`}{s.lightDay ? ' · light day' : ''}</div>
                       </div>
                       <Icon name="arrowRight" size={18} />
                     </a>

@@ -28,3 +28,9 @@ test('wording follows the weights: one weight, or several', () => {
   assert.equal(whatToBeat(day([[60, 10], [60, 8]]), T).text, 'Same weight, one more rep on each set');
   assert.equal(whatToBeat(day([[60, 12], [60, 8], [60, 7]]), T).text, 'Same weight, one more rep on sets 2 and 3');
 });
+
+test('more weight only once every planned set reached the top', () => {
+  const t = { kind: 'reps', min: 8, max: 10, perSide: false };
+  assert.equal(whatToBeat(day([[22, 10]]), t, { sets: 3 }).text, 'Same weight for all 3 sets');
+  assert.equal(whatToBeat(day([[22, 10], [22, 10], [22, 10]]), t, { sets: 3 }).text, 'Try 24.5 kg for 8+');
+});

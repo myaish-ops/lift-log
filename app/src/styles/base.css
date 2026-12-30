@@ -157,6 +157,7 @@ a:hover { color: #a6eec4; }
 
 /* ---------- buttons ---------- */
 .btn-primary:disabled { opacity: 0.6; }
+.btn-secondary:disabled { opacity: 0.4; }
 .btn-secondary, .btn-light, .btn-danger, .btn-ghost {
   min-height: var(--tap);
   padding: 0 var(--space-4);
@@ -581,6 +582,9 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 @media (max-width: 360px) {
   .row-gap-8 > .btn-primary, .row-gap-8 > .btn-secondary { font-size: 15px; padding-left: 10px; padding-right: 10px; gap: 6px; min-width: 0; }
 }
+/* Two side by side: each on one line, one under the other on a phone too narrow for both. */
+.row-pair { display: flex; flex-wrap: wrap; gap: 8px; }
+.row-pair > .btn-secondary { flex: 1 1 auto; padding-left: 12px; padding-right: 12px; gap: 6px; white-space: nowrap; font-size: 15px; }
 .btn-primary > svg, .btn-secondary > svg, .btn-light > svg, .btn-ghost > svg { flex: none; }
 
 /* App version and update check (Settings). */

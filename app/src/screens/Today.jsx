@@ -68,6 +68,7 @@ export function Today() {
   const weekDates = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const trainedDates = new Set(done.filter((s) => s.localDate >= weekStart).map((s) => s.localDate));
   const weekCount = done.filter((s) => s.localDate >= weekStart).length;
+  const daySets = day.exercises.reduce((n, e) => n + e.sets, 0);
 
   return (
     <main class="screen">
@@ -91,7 +92,7 @@ export function Today() {
           <div class="muted small">{breakable(plan.name)}</div>
         </div>
         <div class="card-title big">{breakable(day.name)}</div>
-        <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {day.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
+        <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {daySets} {daySets === 1 ? 'set' : 'sets'}</div>
         {!resume && (
           <button class="btn-primary" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
@@ -193,7 +194,7 @@ function UnsavedPlan({ draft }) {
     <section class="card card-accent stack-3" aria-label="Unsaved plan">
       <div class="stack-1">
         <div class="name">{draft.name ? `"${draft.name}" isn't saved yet` : "Your plan isn't saved yet"}</div>
-        <div class="muted small">{draft.days} {draft.days === 1 ? 'day' : 'days'}, {draft.exercises} exercises. Check it and tap Save plan.</div>
+        <div class="muted small">{draft.days} {draft.days === 1 ? 'day' : 'days'}, {draft.exercises} {draft.exercises === 1 ? 'exercise' : 'exercises'}. Check it and tap Save plan.</div>
       </div>
       <a class="btn-primary" href={href('edit', 'new')}>Finish saving it <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
     </section>

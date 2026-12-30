@@ -109,7 +109,8 @@ export function BringHistory() {
   const read = (data, a) => readHistory(data, { unit: a.unit ?? undefined, order: a.order ?? undefined, today });
   const history = rows ? read(rows, answers) : null;
   const orderOpen = !!history?.ok && history.needsOrder && !answers.order;
-  const waiting = orderOpen || (!!history?.ok && history.needsUnit && !answers.unit);
+  const questions = Number(!!orderOpen) + Number(!!history?.ok && !!history.needsUnit && !answers.unit);
+  const waiting = questions > 0;
 
   const load = async (data, a) => {
     const r = read(data, a);
@@ -230,7 +231,7 @@ export function BringHistory() {
               })}
             </div>
           </section>
-          {waiting && fresh > 0 && <p class="small" role="status">Answer the question at the top first.</p>}
+          {waiting && fresh > 0 && <p class="small" role="status">Answer {questions === 1 ? 'the question' : 'the questions'} at the top first.</p>}
           {error && <p class="field-error" role="alert">{error}</p>}
           <div class="row-gap-8">
             <button class="btn-secondary grow" onClick={() => setRows(null)}>Cancel</button>

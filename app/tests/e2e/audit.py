@@ -52,6 +52,10 @@ PROBE = r"""() => {
     const r = range.getBoundingClientRect();
     if (r.width && r.right > box.right - 2) out.clipped.push(desc(e) + ` text ends ${Math.round(r.right)}, card ends ${Math.round(box.right)}`);
   }
+  // Words that read wrong: "1 sets", "2 workout", NaN and the like.
+  const words = document.getElementById('app').innerText;
+  for (const re of [/(^|[^\d.,\/])1 (sets|exercises|workouts|days|weeks|records|lifts|reps|rows|years)\b/g, /\b([2-9]|\d{2,}) (set|exercise|workout|day|week|record|lift|row)\b(?!-)/g, /\b(NaN|undefined|null|Infinity|Invalid Date|\[object)/g])
+    for (const m of words.matchAll(re)) out.clipped.push('odd words: "' + words.slice(Math.max(0, m.index - 15), m.index + 25).replace(/\s+/g, ' ') + '"');
   // Icons squashed by a tight row.
   for (const e of document.querySelectorAll('#app button svg, #app a svg')) {
     if (!vis(e) || e.closest('.body-map, .rest-ring, .plate-stack')) continue;

@@ -128,6 +128,10 @@ export function whatToBeat(last, target, opts = {}) {
   const top = sets.map((s) => s.loadKg ?? 0).reduce(best);
 
   if (sets.every((s) => s.reps >= max)) {
+    // The top of the range on some of the planned sets: do them all before adding weight.
+    if (sets.length < opts.sets) {
+      return { text: `${sameLoads(sets)} for all ${opts.sets} sets`, sets: sets.map((s) => ({ loadKg: s.loadKg ?? 0, reps: s.reps })) };
+    }
     const next = stepWeight(top, unit, kind === 'assisted' ? -1 : 1);
     const text = kind === 'assisted'
       ? `Try ${fmtWU(next, unit)} assistance for ${min}+`

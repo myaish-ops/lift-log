@@ -319,7 +319,7 @@ function Backup() {
     <section class="card stack-3">
       <h2 class="h2">Backup</h2>
       <p class="muted small">A backup file holds every plan and workout. The spreadsheet lists every set, for Excel or Google Sheets.</p>
-      <div class="row-gap-8">
+      <div class="row-pair">
         <button class="btn-secondary grow" onClick={downloadBackup}><Icon name="down" size={16} />Backup (.json)</button>
         <button class="btn-secondary grow" onClick={downloadSetsCsv}><Icon name="down" size={16} />Sets (.csv)</button>
       </div>
