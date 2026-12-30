@@ -10,7 +10,7 @@ const restText = (s) => (s < 60 || s % 30 ? `${s} s` : `${Math.floor(s / 60)}${s
  * @param {{ ex: object, note: string, rest: number|null, planRest: number, first: boolean, last: boolean, onClose: () => void,
  *   onSwap: () => void, onMove: (where: 'up'|'down'|'last') => void, onSkip: () => void, onRemove?: () => void }} props
  */
-export function ExerciseOptions({ ex, note, rest, planRest, first, last, onClose, onSwap, onMove, onSkip, onRemove }) {
+export function ExerciseOptions({ ex, noRest = false, note, rest, planRest, first, last, onClose, onSwap, onMove, onSkip, onRemove }) {
   const [text, setText] = useState(note);
   const close = async () => { if (text.trim() !== note) await saveNote(ex.historyKey, text); onClose(); };
   useEffect(() => {
@@ -33,10 +33,11 @@ export function ExerciseOptions({ ex, note, rest, planRest, first, last, onClose
         </label>
         <div class="field">
           <span class="field-label" id="rest-label">Rest after each set</span>
-          <div class="bar-chips" role="radiogroup" aria-labelledby="rest-label">
+          {noRest && <span class="field-hint">In this superset you rest after the last exercise, so set the rest there.</span>}
+          {!noRest && <div class="bar-chips" role="radiogroup" aria-labelledby="rest-label">
             <button type="button" role="radio" aria-checked={rest === null} class={`bar-chip${rest === null ? ' on' : ''}`} onClick={() => saveRest(ex.historyKey, null)}>Usual ({restText(planRest)})</button>
             {RESTS.map(([s, label]) => <button key={s} type="button" role="radio" aria-checked={rest === s} class={`bar-chip${rest === s ? ' on' : ''}`} onClick={() => saveRest(ex.historyKey, s)}>{label}</button>)}
-          </div>
+          </div>}
         </div>
         <div class="option-list">
           <button class="btn-secondary" onClick={act(onSwap)}><Icon name="swap" size={16} />Swap for another exercise</button>

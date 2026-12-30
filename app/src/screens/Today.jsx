@@ -3,6 +3,7 @@ import { useLive } from '../lib/useLive.js';
 import { loadActivePlan } from '../data/plans.js';
 import { startSession, completedSessions, inProgressSession, exposuresFor } from '../data/sessions.js';
 import { nextDayPosition, formatTarget } from '../domain/workout.js';
+import { formatSteps } from '../domain/pyramid.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
 import { fmtW } from '../domain/units.js';
@@ -121,7 +122,7 @@ export function Today() {
       <section class="card">
         <div class="row-between">
           <h2 class="h2">This week</h2>
-          <div class="muted small">{weekCount > plan.days.length ? `${weekCount} sessions` : `${weekCount} of ${plan.days.length} sessions`}</div>
+          <div class="muted small">{weekCount > plan.days.length ? `${weekCount} workouts` : `${weekCount} of ${plan.days.length} workouts`}</div>
         </div>
         <div class="week">
           {weekDates.map((d, i) => (
@@ -240,7 +241,7 @@ function ToBeat({ day }) {
       const history = (await exposuresFor(ex)).filter(isComparable);
       const last = history.at(-1);
       if (!last) continue;
-      const hint = whatToBeat(last, ex.target, { kind: ex.kind, unit });
+      const hint = whatToBeat(last, ex.target, { kind: ex.kind, unit, steps: ex.steps, sets: ex.sets });
       const lastText = countedSets(last).map((s) => (ex.kind === 'time' ? `${Math.round(s.durationS / 60)} min` : ex.kind === 'distance' ? `${s.distanceM} m` : `${fmtW(s.loadKg, unit)} × ${s.reps}`)).join(', ');
       out.push({ ex, hint, lastText });
       if (out.length === 3) break;
@@ -256,12 +257,12 @@ function ToBeat({ day }) {
         <div class="muted small">From last time</div>
       </div>
       {hints.length === 0 ? (
-        <p class="muted body card">Nothing logged for this day yet. After your first session, Lift Log shows what to beat here.</p>
+        <p class="muted body card">Nothing logged for this day yet. After your first workout, Lift Log shows what to beat here.</p>
       ) : (
         <div class="card list">
           {hints.map(({ ex, hint, lastText }) => (
             <div key={ex.id} class="list-row stack-2">
-              <div class="row-between"><div class="name">{ex.name}</div><div class="muted small">{formatTarget(ex.sets, ex.target)}</div></div>
+              <div class="row-between"><div class="name">{ex.name}</div><div class="muted small">{ex.steps?.length ? `Pyramid ${formatSteps(ex.steps)}` : formatTarget(ex.sets, ex.target)}</div></div>
               <div class="muted small">Last: {lastText}</div>
               {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
             </div>

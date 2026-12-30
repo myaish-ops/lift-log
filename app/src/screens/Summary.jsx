@@ -46,14 +46,14 @@ export function Summary({ id, mode = 'summary' }) {
         records: detectRecords(before, current),
         summary: summarize(current),
         counted: countedSets(current),
-        next: whatToBeat(current, ex.target, { kind: ex.kind, unit }),
+        next: whatToBeat(current, ex.target, { kind: ex.kind, unit, steps: ex.steps, sets: ex.targetSets }),
       });
     }
     return { session, rows, appUnit: units.app, ...(await context(session)) };
   }, [id]);
 
   if (data === undefined) return <main class="screen" aria-busy="true" />;
-  if (data === null) return <main class="screen"><p class="muted body">This session no longer exists.</p></main>;
+  if (data === null) return <main class="screen"><p class="muted body">This workout no longer exists.</p></main>;
 
   const { session, rows, totals, dates, planned: planDays, weekStart, feels, appUnit } = data;
   const sets = rows.reduce((n, r) => n + r.counted.length, 0);
@@ -72,7 +72,7 @@ export function Summary({ id, mode = 'summary' }) {
     <main class="screen">
       <header class="stack-4">
         <div class="kicker">{session.dayName} · {dateLabel.format(new Date(`${session.localDate}T12:00:00`))}</div>
-        <h1 class="title">{mode === 'summary' ? 'Workout complete' : 'Session'}</h1>
+        <h1 class="title">{mode === 'summary' ? 'Workout complete' : 'Workout'}</h1>
         <p class="headline" id="headline">{headline}</p>
       </header>
 
@@ -155,7 +155,7 @@ export function Summary({ id, mode = 'summary' }) {
                 onClick={() => setFeel(id, session.feel === k ? null : k)}>{label}</button>
             ))}
           </div>
-          {session.feel && <p class="muted small" role="status">{hint || 'Saved. The app looks at how your last sessions of this day felt.'}</p>}
+          {session.feel && <p class="muted small" role="status">{hint || 'Saved. The app looks at how this day felt the last few times.'}</p>}
         </section>
       )}
 
@@ -169,7 +169,7 @@ export function Summary({ id, mode = 'summary' }) {
           <a class="btn-light grow" href={href('today')}>Done</a>
         )}
       </div>
-      {session.lightDay && <p class="muted small">Light days are left out of comparisons, so a planned easy session never reads as a drop.</p>}
+      {session.lightDay && <p class="muted small">Light days are left out of comparisons, so a planned easy workout never reads as a drop.</p>}
       {sets > 0 && <ShareWorkout session={session} rows={rows} records={records} sets={sets} mins={mins} unit={appUnit} />}
     </main>
   );

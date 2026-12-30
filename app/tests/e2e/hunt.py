@@ -87,7 +87,7 @@ with sync_playwright() as p:
     c2.close()
     # link a lb lift to another: unit follows
     pg.goto(U + '/#/recap/' + dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime('%Y-%m'))
-    expect(pg.get_by_text('Records')).to_be_visible()
+    expect(pg.get_by_text('New bests')).to_be_visible()
     t = pg.locator('main').inner_text()
     probe('a first month with one workout has no odd recap text', not re.search('NaN|undefined|null|Infinity', t))
     for r in ['garbage', '2026-13', '%E0%A4%A']:

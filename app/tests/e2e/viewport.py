@@ -102,5 +102,31 @@ with sync_playwright() as p:
         check(last[0] <= last[1], f'{w}px: at the very end, "Add a day" sits above the bar {last}')
         pg.get_by_role('button', name='Cancel').click()
     check(not errors, f'no errors {errors}')
+    # The installed iPhone app: the page is made as tall as the screen (so iOS gives it the full height).
+    # Chromium can't act as a Home Screen app, so the shipped rule's condition is switched on here, with an
+    # iPhone's 47 px status bar. The iOS gap itself can only be seen on an iPhone.
+    ctx4 = b.new_context(viewport={'width': 390, 'height': 844}, service_workers='block')
+    seen = []
+    def as_installed(route):
+        r = route.fetch(); css = r.text(); seen.append('(display-mode:standalone)' in css)
+        route.fulfill(response=r, body=css.replace('(display-mode:standalone)', '(min-width:1px)'))
+    ctx4.route('**/assets/*.css', as_installed)
+    pg4 = ctx4.new_page(); pg4.set_default_timeout(8000); cdp = ctx4.new_cdp_session(pg4)
+    cdp.send('Emulation.setSafeAreaInsetsOverride', {'insets': {'top': 47, 'bottom': 34}})
+    pg4.goto(U + '/#/plans'); expect(pg4.get_by_role('heading', name='Plans', exact=True)).to_be_visible()
+    look = """() => { const d = document.documentElement, h = getComputedStyle(d), bar = document.querySelector('.tabbar')?.getBoundingClientRect();
+      return { min: h.minHeight, bg: h.backgroundColor, tall: d.getBoundingClientRect().height, scroll: document.scrollingElement.scrollHeight - innerHeight,
+        pad: getComputedStyle(document.querySelector('#app')).paddingTop, nav: bar && getComputedStyle(document.querySelector('.tabbar')).backgroundColor, end: bar && innerHeight - bar.bottom }; }"""
+    st = pg4.evaluate(look)
+    check(any(seen) and st['min'] not in ('0px', 'auto') and st['pad'] == '47px', f"installed app: the page asks for the full screen ({st['min']})")
+    check(st['tall'] == 844 and st['scroll'] <= 0, f"no scrolling where there is no gap ({st['tall']}, {st['scroll']})")
+    check(abs(st['end']) < 1, 'the tab bar ends at the bottom of the screen')
+    check(st['bg'] == st['nav'], 'any leftover strip takes the colour of the tab bar')
+    # iOS's short start: the layout is 47 px less than the screen. The page must still ask for the whole screen.
+    pg4.add_style_tag(content='html{height:797px!important}')
+    check(pg4.evaluate(look)['tall'] == 844, 'started 47 px short, the page still asks for the whole screen')
+    pg4.goto(U + '/#/edit/new'); expect(pg4.get_by_role('button', name='Save plan')).to_be_visible()
+    check(pg4.evaluate(look)['bg'] != st['nav'], 'screens without a tab bar keep the page colour')
+    ctx4.close()
     b.close()
 print('E2E VIEWPORT PASSED')

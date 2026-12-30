@@ -14,6 +14,16 @@ html, body {
    scrolls inside it and the tab bar is an ordinary row at the bottom. On iPhone this keeps
    the tab bar and Save bars in place when the keyboard or a photo picker opens and closes. */
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* iPhone Home Screen app: iOS starts it one status bar too short, leaving a strip under the tab bar.
+   It gives the full screen once the page itself is as tall as the screen. Capped at the screen, so
+   nothing scrolls where there is no gap (Android, computers, a browser tab). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  /* Should a strip ever remain, it looks like part of the tab bar. */
+  html { background: var(--nav); }
+  html:has(body.no-tabs) { background: var(--bg); }
+  body { background: none; }
+}
 #app {
   position: fixed;
   inset: 0;

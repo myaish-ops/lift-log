@@ -115,7 +115,7 @@ with sync_playwright() as p:
 
     # ---- Body map
     pg.goto(U + '/#/progress')
-    fig = pg.get_by_role('img', name=re.compile('Hard sets per muscle'))
+    fig = pg.get_by_role('img', name=re.compile('Working sets per muscle'))
     expect(fig).to_be_visible()
     label = fig.get_attribute('aria-label')
     check('Chest' in label and 'sets' in label, f'body map names the muscles worked for screen readers')

@@ -1,6 +1,7 @@
 // Session verdicts (progressed / held / dropped) and the "what to beat" hint.
 
 import { summarize, isComparable, compareLoad, countedSets, loadKey } from './sets.js';
+import { stepHint } from './pyramid.js';
 import { fmtWU, stepWeight, toShown } from './units.js';
 import { round1 } from './e1rm.js';
 
@@ -33,7 +34,7 @@ function loadChangeReason(kind, c, p, unit) {
  */
 export function sessionVerdict(prev, curr, unit = 'kg') {
   if (!curr || !isComparable(curr)) return { verdict: null, reason: 'Not comparable' };
-  if (!prev || !isComparable(prev)) return { verdict: null, reason: 'First comparable session' };
+  if (!prev || !isComparable(prev)) return { verdict: null, reason: 'First workout to compare' };
 
   const kind = curr.kind ?? 'weighted';
   const c = summarize(curr);
@@ -109,7 +110,11 @@ export function whatToBeat(last, target, opts = {}) {
   if (!last || !isComparable(last)) return null;
   const kind = opts.kind ?? last.kind ?? 'weighted';
   const unit = opts.unit ?? 'kg';
-  const sets = countedSets(last);
+  // Only as many sets as the plan has now: an extra set last time isn't something to beat.
+  const all = countedSets(last);
+  const sets = opts.sets > 0 ? all.slice(0, opts.sets) : all;
+
+  if (opts.steps?.length) return pyramidToBeat(opts.steps, sets, kind, unit);
 
   if (kind === 'distance' || kind === 'time' || !target || target.kind !== 'reps') {
     return {
@@ -119,7 +124,8 @@ export function whatToBeat(last, target, opts = {}) {
   }
 
   const { min, max } = target;
-  const top = summarize(last).top.loadKg;
+  const best = (a, b) => (compareLoad(kind, b, a) > 0 ? b : a);
+  const top = sets.map((s) => s.loadKg ?? 0).reduce(best);
 
   if (sets.every((s) => s.reps >= max)) {
     const next = stepWeight(top, unit, kind === 'assisted' ? -1 : 1);
@@ -137,8 +143,25 @@ export function whatToBeat(last, target, opts = {}) {
     }
     return { loadKg: s.loadKg ?? 0, reps: s.reps };
   });
-  const list = short.length === 1
-    ? `set ${short[0]}`
-    : `sets ${short.slice(0, -1).join(', ')} and ${short.at(-1)}`;
-  return { text: `Same weight, one more rep on ${list}`, sets: out };
+  return { text: `${sameLoads(sets)}, one more rep on ${setList(short, sets.length)}`, sets: out };
+}
+
+const sameLoads = (sets) => (new Set(sets.map((s) => loadKey(s.loadKg))).size > 1 ? 'Same weights' : 'Same weight');
+
+/** "set 3", "sets 1 and 2", "each set" */
+function setList(numbers, total) {
+  if (numbers.length === total && total > 1) return 'each set';
+  return numbers.length === 1 ? `set ${numbers[0]}` : `sets ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`;
+}
+
+/** A pyramid has its own target for every set, so the advice is set by set, as in the workout. */
+function pyramidToBeat(steps, sets, kind, unit) {
+  const aims = steps.slice(0, sets.length).map((step, i) => stepHint(step, sets[i], { kind, unit }));
+  if (!aims.length) return null;
+  const up = aims.flatMap((a, i) => (a.up ? [i + 1] : []));
+  const more = kind === 'assisted' ? 'Less help' : 'More weight';
+  const text = up.length === 0 ? `${sameLoads(sets)}, one more rep on each set`
+    : up.length === aims.length ? `${more} on each set`
+      : `${more} on ${setList(up, aims.length)}, one more rep on the rest`;
+  return { text, sets: aims.map(({ loadKg, reps }) => ({ loadKg, reps })) };
 }

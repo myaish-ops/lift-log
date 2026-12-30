@@ -93,7 +93,7 @@ export const FEELS = [['easy', 'Easy'], ['good', 'Good'], ['tough', 'Tough']];
 export function feelHint(feels) {
   const recent = feels.filter(Boolean).slice(-2);
   if (recent.length < 2) return '';
-  if (recent.every((f) => f === 'easy')) return 'Two easy sessions in a row: try a little more weight next time.';
-  if (recent.every((f) => f === 'tough')) return 'Two tough sessions in a row: a lighter day next time could help you recover.';
+  if (recent.every((f) => f === 'easy')) return 'Two easy workouts in a row: try a little more weight next time.';
+  if (recent.every((f) => f === 'tough')) return 'Two tough workouts in a row: a lighter day next time could help you recover.';
   return '';
 }

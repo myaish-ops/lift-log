@@ -150,7 +150,7 @@ with sync_playwright() as p:
     pg.get_by_role('radio', name='Easy').click()
     pg.wait_for_timeout(200)
     pg.goto(second)
-    expect(pg.get_by_text('Two easy sessions in a row')).to_be_visible()
+    expect(pg.get_by_text('Two easy workouts in a row')).to_be_visible()
     check(True, 'two easy sessions in a row suggest a little more weight')
     pg.get_by_role('button', name='Tag as light day').click()
     expect(pg.get_by_text('Next time: back to your usual weights.')).to_be_visible()

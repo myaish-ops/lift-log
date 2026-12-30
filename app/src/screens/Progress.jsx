@@ -137,7 +137,7 @@ export function Progress() {
         </div>
         <div class="tiles tiles-2">
           <Tile label="Workouts" num={now.workouts} delta={deltaText(now.workouts, before.workouts)} />
-          <Tile label="Hard sets" num={now.workingSets} delta={deltaText(now.workingSets, before.workingSets)} />
+          <Tile label="Working sets" num={now.workingSets} delta={deltaText(now.workingSets, before.workingSets)} />
           <Tile label="Volume" num={vol(thisWeek)} fmt={big} unit={units.app} delta={deltaText(vol(thisWeek), vol(lastWeek), big)} />
           <Tile label="Time trained" value={mins} unit={minsUnit} delta={deltaText(minutesByWeek.get(thisWeek) ?? 0, minutesByWeek.get(lastWeek) ?? 0, (m) => hm(m).join(' ').trim())} />
         </div>
@@ -170,9 +170,9 @@ export function Progress() {
             ))}
           </div>
         </div>
-        <p class="muted small">Target: {SET_TARGET.min}–{SET_TARGET.max} hard sets a week for each muscle. A set counts fully for the main muscle and half for muscles that help.</p>
+        <p class="muted small">Target: {SET_TARGET.min}–{SET_TARGET.max} working sets a week for each muscle. A set counts fully for the main muscle and half for muscles that help.</p>
         <div class="card">
-          <BodyMap mode="sets" values={Object.fromEntries([...tally].map(([m, v]) => [m, round1(v)]))} label={`Hard sets per muscle, ${which === 'this' ? 'this' : 'last'} week`} />
+          <BodyMap mode="sets" values={Object.fromEntries([...tally].map(([m, v]) => [m, round1(v)]))} label={`Working sets per muscle, ${which === 'this' ? 'this' : 'last'} week`} />
         </div>
         <MuscleBars rows={rows} />
         {notTrained.length > 0 && <p class="muted small">Not worked lately: {notTrained.map((m) => MUSCLES[m]).join(', ')}.</p>}
@@ -244,8 +244,8 @@ function MuscleBars({ rows }) {
   const pct = (v) => `${(v / max) * 100}%`;
   const status = (v) => (v < SET_TARGET.min ? 'Below' : v > SET_TARGET.max ? 'Above' : 'In range');
   return (
-    <div class="card muscle-bars" role="table" aria-label="Hard sets per muscle">
-      <div class="sr-only" role="row"><span role="columnheader">Muscle</span><span role="columnheader">Hard sets</span></div>
+    <div class="card muscle-bars" role="table" aria-label="Working sets per muscle">
+      <div class="sr-only" role="row"><span role="columnheader">Muscle</span><span role="columnheader">Working sets</span></div>
       {rows.map((r) => (
         <div key={r.muscle} class="mb-row" role="row">
           <span class="mb-name" role="rowheader">{MUSCLES[r.muscle]}<span class={`mb-status ${status(r.sets) === 'In range' ? 'ok' : ''}`}>{status(r.sets)}</span></span>

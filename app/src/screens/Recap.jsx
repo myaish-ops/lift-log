@@ -69,9 +69,9 @@ export function Recap({ month }) {
       <Head title={`${monthName(month)}${soFar ? ' so far' : ''}`} kicker={`Monthly recap · ${month.slice(0, 4)}`} />
       <div class="tiles tiles-2">
         <Tile label="Workouts" value={r.workouts} note={soFar ? null : versus(r.workouts, r.before.workouts, r.before.workouts)} />
-        <Tile label="Weight lifted" value={num.format(volume)} unit={unit} note={soFar ? null : versus(Math.round(volume), Math.round(toShown(r.before.kg, unit)), r.before.kg, (n) => num.format(n))} />
-        <Tile label="Records" value={r.records} />
-        <Tile label="Time trained" value={time(r.minutes)} note={`${r.sets} hard sets`} />
+        <Tile label="Volume" value={num.format(volume)} unit={unit} note={soFar ? null : versus(Math.round(volume), Math.round(toShown(r.before.kg, unit)), r.before.kg, (n) => num.format(n))} />
+        <Tile label="New bests" value={r.records} note="Once per exercise per workout" />
+        <Tile label="Time trained" value={time(r.minutes)} note={`${r.sets} working sets`} />
       </div>
 
       {up && (

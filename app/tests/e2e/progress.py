@@ -50,7 +50,7 @@ with sync_playwright() as p:
     expect(pg.get_by_role('heading', name='This week')).to_be_visible()
     tile = lambda label: pg.locator('.tile', has=pg.locator('.tile-label', has_text=re.compile(f'^{label}$')))
     check(tile('Workouts').locator('.tile-num').evaluate("e => (e.querySelector('.sr-only') || e).textContent.trim()") == str(len(this_week)), f'workouts this week = {len(this_week)}')
-    check(tile('Hard sets').locator('.tile-num').evaluate("e => (e.querySelector('.sr-only') || e).textContent.trim()") == str(hard_sets), f'hard sets this week = {hard_sets}')
+    check(tile('Working sets').locator('.tile-num').evaluate("e => (e.querySelector('.sr-only') || e).textContent.trim()") == str(hard_sets), f'hard sets this week = {hard_sets}')
     streak = pg.locator('.streak').inner_text()
     check(re.search(r'\d+ weeks? in a row', streak) is not None, f'streak shown ({streak.splitlines()[0]})')
     rows = pg.locator('.mb-row[role=row]').all_inner_texts()

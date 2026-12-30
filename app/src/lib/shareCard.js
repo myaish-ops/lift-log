@@ -549,7 +549,7 @@ export async function drawRecapCard(m) {
   g.fillText(m.month, M, 420);
   if (m.soFar) { const w = g.measureText(m.month).width; font(g, 44, 700); g.fillStyle = MUTED; g.fillText('so far', M + w + 24, 420); }
 
-  const stats = [[String(m.workouts), '', m.workouts === 1 ? 'Workout' : 'Workouts'], [totalText(m.volume), m.unit, 'Lifted'], [String(m.records), '', m.records === 1 ? 'Record' : 'Records']];
+  const stats = [[String(m.workouts), '', m.workouts === 1 ? 'Workout' : 'Workouts'], [totalText(m.volume), m.unit, 'Volume'], [String(m.records), '', m.records === 1 ? 'New best' : 'New bests']];
   // Spread by width, so a long total never touches the next number.
   const wide = (size) => stats.map(([v, u, l]) => {
     font(g, size, 800);
@@ -586,7 +586,7 @@ export async function drawRecapCard(m) {
     g.fillStyle = MUTED;
     fit(g, m.improved.detail, M + 32, py + 204, W - 2 * M - 64);
   } else {
-    bigStat(g, M + 32, py + 140, String(m.sets), '', 'Hard sets', 90);
+    bigStat(g, M + 32, py + 140, String(m.sets), '', 'Working sets', 90);
     bigStat(g, M + 460, py + 140, m.time, '', 'Trained', 90);
   }
 

@@ -44,7 +44,7 @@ export function History({ filter = null }) {
 
   return (
     <main class="screen">
-      <Header kicker="Every session, kept" title="History" />
+      <Header kicker="Every workout, kept" title="History" />
       {late && !filter && (
         <a class="card card-accent link-card row-between" href={href('log', late.id)}>
           <div class="stack-1"><div class="name">Finish adding {shortDate.format(new Date(`${late.localDate}T12:00:00`))}</div><div class="muted small">A missed workout you started, not saved yet</div></div>

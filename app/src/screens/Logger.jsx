@@ -89,12 +89,12 @@ export function Logger({ id }) {
   return (
     <main class="screen logger">
       <header class="logger-head">
-        <a class="icon-btn" href={editingPast ? href('session', id) : href(late ? 'history' : 'today')} aria-label={editingPast ? 'Back to session' : late ? 'Back to History' : 'Back to Today'}>
+        <a class="icon-btn" href={editingPast ? href('session', id) : href(late ? 'history' : 'today')} aria-label={editingPast ? 'Back to the workout' : late ? 'Back to History' : 'Back to Today'}>
           <Icon name="back" size={20} />
         </a>
         <div class="logger-title">
           <div class="name">{session.dayName}</div>
-          <div class="muted small">{editingPast ? 'Editing a past session' : late ? `Missed, ${pastDay.format(new Date(`${session.localDate}T12:00:00`))}` : <Elapsed since={session.startedAt} />} · {done}/{total} sets</div>
+          <div class="muted small">{editingPast ? 'Editing a past workout' : late ? `Missed, ${pastDay.format(new Date(`${session.localDate}T12:00:00`))}` : <Elapsed since={session.startedAt} />} · {done}/{total} sets</div>
         </div>
         <button class="btn-light" onClick={finish}>{editingPast ? 'Done' : late ? 'Save' : 'Finish'}</button>
       </header>
@@ -261,7 +261,7 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
   const [swapping, setSwapping] = useState(false);
   const lastWorking = last ? countedSets(last) : [];
   const steps = ex.steps?.length ? ex.steps : null;
-  const hint = last && !steps ? whatToBeat(last, ex.target, { kind: ex.kind, unit }) : null;
+  const hint = last ? whatToBeat(last, ex.target, { kind: ex.kind, unit, steps, sets: ex.targetSets }) : null;
   const other = unit === 'lb' ? 'kg' : 'lb';
   let n = 0;
   const rows = ex.sets.map((s) => {
@@ -356,7 +356,7 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
       {showNotes && <p class="notes">{ex.notes}</p>}
       {options && (
         <ExerciseOptions
-          ex={ex} note={machineNote} rest={ownRest} planRest={planRest} first={first} last={lastOne}
+          ex={ex} noRest={noRest} note={machineNote} rest={ownRest} planRest={planRest} first={first} last={lastOne}
           onClose={() => setOptions(false)}
           onSwap={() => setSwapping(true)}
           onMove={(where) => moveExercise(ex.sessionId, ex.id, where)}
@@ -368,7 +368,6 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
         ? <BarAsk type={barType} unit={unit} current={bars[barType]} onDone={() => setChangingBar(false)} />
         : plates && <button type="button" class="text-link small bar-change" onClick={() => setChangingBar(true)}>Change bar weight</button>}
       {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
-      {steps && last && <div class="chip chip-good"><Icon name="target" size={14} />Each set: one more rep, or more weight once you hit the top</div>}
       {swapping && (
         <ExercisePicker
           title={`Swap ${ex.name}`}
