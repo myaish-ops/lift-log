@@ -231,6 +231,9 @@ function RestTimer() {
 /** The kind of bar this exercise loads, or null. */
 const barTypeFor = (ex) => (ex.kind === 'weighted' && ex.libKey ? barTypeOf(liftFor(`k:${ex.libKey}`)) : null);
 
+/** Saves a box still being typed in: on iPhone, tapping a button doesn't always close the keyboard. */
+const saveTyping = () => document.activeElement?.blur?.();
+
 function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = false }) {
   const [changingBar, setChangingBar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
@@ -330,7 +333,7 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
       )}
 
       {warm.length > 0 && (
-        <button type="button" class="btn-small warm-btn" onClick={() => addWarmups(ex, warm.map((w) => ({ loadKg: toKg(w.load, unit), reps: w.reps })))}>
+        <button type="button" class="btn-small warm-btn" onClick={() => { saveTyping(); addWarmups(ex, warm.map((w) => ({ loadKg: toKg(w.load, unit), reps: w.reps }))); }}>
           <Icon name="flame" size={14} />Suggest warm-ups <span class="muted">{warm.map((w) => w.load).join(', ')} {unit}</span>
         </button>
       )}
@@ -338,7 +341,7 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
       <div class={`set-grid head kind-${ex.kind}`}>
         <div aria-hidden="true">Set</div>
         <div>
-          <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch ${ex.name} to ${other}`} onClick={() => setExerciseUnit(ex.historyKey, other)}>
+          <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch ${ex.name} to ${other}`} onClick={() => { saveTyping(); setExerciseUnit(ex.historyKey, other); }}>
             {unitLabels(ex.kind, unit, each)[0]}<Icon name="swap" size={12} strokeWidth={2.4} />
           </button>
         </div>
@@ -405,6 +408,8 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
   // Each field follows its own saved value, so saving one never wipes what's being typed in the other.
   useEffect(() => { setTa(toText(a, set[a], unit)); }, [set[a], unit]);
   useEffect(() => { setTb(toText(b, set[b])); }, [set[b]]);
+  // The box is rewritten in the new unit, so a message about the old text goes too.
+  useEffect(() => { if (a === 'loadKg') note(a, null); }, [unit]);
 
   const note = (key, m) => setMsg((prev) => (prev[key] === m ? prev : { ...prev, [key]: m }));
 

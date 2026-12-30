@@ -82,7 +82,7 @@ export function setsCsv(sessions, sessionExercises, sets) {
       ex.name,
       { working: 'Working', warmup: 'Warm-up', drop: 'Drop' }[set.kind] ?? set.kind,
       counters.get(key),
-      set.loadKg,
+      set.loadKg === null || set.loadKg === undefined ? null : Math.round(set.loadKg * 100) / 100,
       set.reps,
       set.durationS === null || set.durationS === undefined ? null : Math.round((set.durationS / 60) * 100) / 100,
       set.distanceM,

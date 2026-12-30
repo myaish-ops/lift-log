@@ -674,3 +674,10 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .switches > .field-hint { margin-top: 6px; }
 .mini-x { width: 40px; height: 40px; margin: -14px 0 -10px -2px; padding: 8px 0 0; justify-content: flex-start; align-items: center; }
 .mini-x svg { width: 14px; height: 14px; }
+
+/* Long names wrap inside their card and never run under a tag, arrow or button. */
+.row-between > .stack-1, .row-gap-12 > .stack-1 { min-width: 0; }
+.row-between > .tag { flex: none; }
+.title, .card-title, .row-between .name { overflow-wrap: anywhere; }
+.text-link { max-width: 100%; }
+.guide ~ .text-link { white-space: normal; line-height: 1.35; }

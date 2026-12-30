@@ -10,6 +10,7 @@ import { loadUnits } from '../data/units.js';
 import { historyKey } from '../data/library.js';
 import { weekStartOf, addDays, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
 import { timeZone, getMeta, setMeta } from '../data/db.js';
+import { breakable } from '../lib/breakable.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 
@@ -81,9 +82,9 @@ export function Today() {
       <section class="card">
         <div class="row-between">
           <div class="kicker row-gap"><Icon name="rotate" size={13} strokeWidth={2.2} />{picked === null ? 'Next up' : 'Picked'} · Day {day.position + 1} of {plan.days.length}</div>
-          <div class="muted small">{plan.name}</div>
+          <div class="muted small">{breakable(plan.name)}</div>
         </div>
-        <div class="card-title big">{day.name}</div>
+        <div class="card-title big">{breakable(day.name)}</div>
         <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {day.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
         {!resume && (
           <button class="btn-primary" disabled={busy} onClick={start}>

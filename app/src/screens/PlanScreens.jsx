@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights } from '../data/db.js';
+import { breakable } from '../lib/breakable.js';
 import { SharePlanButton } from './SharedPlan.jsx';
 import { payloadIn } from '../lib/planLink.js';
 import { BarSettings } from '../ui/BarWeight.jsx';
@@ -71,7 +72,7 @@ export function Plans() {
             <a key={p.id} class={`card link-card${p.active ? ' card-accent' : ''}`} href={href('plan', p.id)}>
               <div class="row-between">
                 <div class="stack-1">
-                  <div class="card-title">{p.name}</div>
+                  <div class="card-title">{breakable(p.name)}</div>
                   <div class="muted small">{p.dayCount} {p.dayCount === 1 ? 'day' : 'days'} · version {p.versionNo} · changed {shortDate.format(new Date(p.updatedAt))}</div>
                 </div>
                 {p.active ? <span class="tag">Active</span> : <Icon name="arrowRight" size={18} />}
@@ -244,7 +245,7 @@ export function PlanView({ id }) {
 
   return (
     <main class="screen">
-      <Header kicker={active ? 'Active plan' : 'Plan'} title={plan.name} back={href('plans')} />
+      <Header kicker={active ? 'Active plan' : 'Plan'} title={breakable(plan.name)} back={href('plans')} />
       <div class="row-gap-8">
         {!active && <button class="btn-primary grow" onClick={() => setActivePlan(plan.id)}>Use this plan</button>}
         <a class="btn-secondary grow" href={href('edit', plan.id)}><Icon name="edit" size={16} />Edit</a>

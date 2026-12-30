@@ -73,17 +73,25 @@ function blankSet(sessionExerciseId, sessionId, position, kind) {
 
 export async function addSet(sessionExercise, kind = 'working') {
   const sets = await db.sets.where('sessionExerciseId').equals(sessionExercise.id).toArray();
+  // A warm-up goes after the other warm-ups and before the first real set.
+  const warm = sets.filter((s) => s.kind === 'warmup').map((s) => s.position);
+  const others = sets.filter((s) => s.kind !== 'warmup').map((s) => s.position);
+  const firstReal = others.length ? Math.min(...others) : 0;
+  const lastWarm = warm.filter((p) => p < firstReal);
   const position = kind === 'warmup'
-    ? Math.min(0, ...sets.map((s) => s.position)) - 1
+    ? (lastWarm.length ? (Math.max(...lastWarm) + firstReal) / 2 : firstReal - 1)
     : Math.max(-1, ...sets.map((s) => s.position)) + 1;
   await db.sets.add(blankSet(sessionExercise.id, sessionExercise.sessionId, position, kind));
 }
 
 /** Adds filled-in warm-up sets, lightest first, above the working sets. */
 export async function addWarmups(sessionExercise, list) {
-  const sets = await db.sets.where('sessionExerciseId').equals(sessionExercise.id).toArray();
-  const first = Math.min(0, ...sets.map((s) => s.position)) - list.length;
-  await db.sets.bulkAdd(list.map((w, i) => ({ ...blankSet(sessionExercise.id, sessionExercise.sessionId, first + i, 'warmup'), loadKg: w.loadKg, reps: w.reps })));
+  await db.transaction('rw', db.sets, async () => {
+    const sets = await db.sets.where('sessionExerciseId').equals(sessionExercise.id).toArray();
+    if (sets.some((s) => s.kind === 'warmup')) return; // a double tap
+    const first = Math.min(0, ...sets.map((s) => s.position)) - list.length;
+    await db.sets.bulkAdd(list.map((w, i) => ({ ...blankSet(sessionExercise.id, sessionExercise.sessionId, first + i, 'warmup'), loadKg: w.loadKg, reps: w.reps })));
+  });
 }
 
 export const updateSet = (id, changes) => db.sets.update(id, changes);

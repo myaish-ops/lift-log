@@ -36,6 +36,23 @@ async function readAll(stream, max = Infinity) {
 }
 const through = (bytes, transform, max) => readAll(new Blob([bytes]).stream().pipeThrough(transform), max);
 
+/** For phones without DecompressionStream (iPhones before iOS 16.4). Stops at the same size limit. */
+async function unzipOld(bytes) {
+  const { Inflate } = await import('fflate');
+  const parts = [];
+  let size = 0;
+  const inflate = new Inflate((chunk) => {
+    size += chunk.length;
+    if (size > MAX_JSON) throw new Error('too big');
+    parts.push(chunk);
+  });
+  for (let i = 0; i < bytes.length; i += 1024) inflate.push(bytes.subarray(i, i + 1024), i + 1024 >= bytes.length);
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
 const packTarget = (t) => (t ? [t.kind, t.min ?? 0, t.max ?? 0, t.perSide ? 1 : 0] : 0);
 
 /** @param {object} draft a plan draft ({ name, days: [{ name, exercises }] }) */
@@ -84,8 +101,9 @@ export async function decodePlan(payload, isLibKey = () => true) {
   try {
     let bytes = fromB64(p.slice(1, -1));
     if (p[0] === 'z') {
-      if (typeof DecompressionStream !== 'function') return { ok: false, error: 'This browser is too old to open shared plans. Update it and try again.' };
-      bytes = await through(bytes, new DecompressionStream('deflate-raw'), MAX_JSON);
+      bytes = typeof DecompressionStream === 'function'
+        ? await through(bytes, new DecompressionStream('deflate-raw'), MAX_JSON)
+        : await unzipOld(bytes);
     }
     data = JSON.parse(new TextDecoder().decode(bytes));
   } catch {

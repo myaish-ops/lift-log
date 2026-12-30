@@ -62,6 +62,25 @@ with sync_playwright() as p:
     pg.wait_for_timeout(200)
     check(pg.evaluate('window.scrollY') == 80, 'no fighting iOS while a box is being typed in')
 
+    # Leaving a screen with the keyboard still up: the text box is removed without a focusout, and iOS can
+    # go on reporting the small height. The frame must fill the screen anyway, or the tab bar floats.
+    pg3 = ctx.new_page(); pg3.set_default_timeout(8000); pg3.on('pageerror', lambda e: errors.append(str(e)))
+    frame3 = lambda: pg3.evaluate("() => { const r = document.getElementById('app').getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }")
+    tab = lambda: pg3.evaluate("() => Math.round(document.querySelector('.tabbar').getBoundingClientRect().bottom)")
+    pg3.goto(U + '/#/import')
+    pg3.locator('textarea').focus(); pg3.evaluate('() => window.__vv(536, 0)'); pg3.wait_for_timeout(100)
+    check(frame3()[1] == 536, 'typing: the frame ends where the keyboard starts')
+    pg3.evaluate("() => { document.addEventListener('focusout', (e) => e.stopImmediatePropagation(), true); location.hash = '#/plans'; }")
+    expect(pg3.get_by_role('heading', name='Plans')).to_be_visible(); pg3.wait_for_timeout(600)
+    check(frame3() == [0, 844] and tab() == 844, f'left with the keyboard up and a stuck height: the tab bar is at the bottom ({tab()})')
+    # A form that closes itself on Save, with the height stuck again
+    pg3.goto(U + '/#/progress'); pg3.get_by_role('button', name='Add your weight').click()
+    pg3.get_by_label('Weight (kg)').focus(); pg3.evaluate('() => window.__vv(536, 0)'); pg3.wait_for_timeout(100)
+    pg3.get_by_label('Weight (kg)').fill('70'); pg3.get_by_role('button', name='Save weight').evaluate('(el) => el.click()')
+    pg3.wait_for_timeout(700)
+    check(frame3() == [0, 844] and tab() == 844, f'saving a form with the keyboard up: the tab bar is at the bottom ({tab()})')
+    pg3.close()
+
     # A long plan, scrolled halfway: the bar must touch the bottom edge, with nothing showing below it.
     for w, h in [(390, 844), (320, 568)]:
         pg = ctx.new_page(); pg.set_default_timeout(8000)

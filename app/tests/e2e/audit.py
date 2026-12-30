@@ -40,6 +40,18 @@ PROBE = r"""() => {
     const s = getComputedStyle(e);
     if ((s.overflow === 'hidden' || s.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1) out.clipped.push(desc(e));
   }
+  // Text running past the edge of its card (its own box can be narrower than the words in it).
+  const walk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const e = t.parentElement;
+    if (!t.data.trim() || !e || !vis(e) || e.closest('.chips, .sheet-list, svg, option, select')) continue;
+    let clip = e; while (clip && getComputedStyle(clip).textOverflow !== 'ellipsis') clip = clip.parentElement;
+    if (clip) continue;
+    const range = document.createRange(); range.selectNodeContents(t);
+    const box = (e.closest('.card, .btn-primary, .btn-secondary, .tile') ?? document.getElementById('app')).getBoundingClientRect();
+    const r = range.getBoundingClientRect();
+    if (r.width && r.right > box.right - 2) out.clipped.push(desc(e) + ` text ends ${Math.round(r.right)}, card ends ${Math.round(box.right)}`);
+  }
   // Icons squashed by a tight row.
   for (const e of document.querySelectorAll('#app button svg, #app a svg')) {
     if (!vis(e) || e.closest('.body-map, .rest-ring, .plate-stack')) continue;
@@ -144,6 +156,10 @@ with sync_playwright() as p:
         pg.evaluate("() => { navigator.clipboard.writeText = async (t) => { window.__link = t; }; }")
         pg.get_by_role('button', name='Share this plan').click(); pg.wait_for_function('() => window.__link'); audit('plan-shared')
         link = pg.evaluate('() => window.__link')
+        pg.goto(link); expect(pg.get_by_text('You already have this plan')).to_be_visible(); audit('shared-have')
+        pg.goto(U + '/#/plans'); pg.locator('[aria-label="Your plans"] .link-card').first.click(); pg.get_by_role('link', name=re.compile('Edit')).first.click()
+        pg.get_by_label('Plan name').fill('5-Day Push/Pull/Legs/Upper/Lower Split'); pg.get_by_role('button', name=re.compile('^Save ')).click(); pg.wait_for_url('**/#/plan/**'); audit('plan-long-name')
+        pg.goto(U + '/#/plans'); audit('plans-long-name'); pg.goto(U + '/#/today'); audit('today-long-name')
         pg.goto(link); expect(pg.get_by_role('button', name='Use this plan')).to_be_visible(); audit('shared-preview')
         pg.goto(link[:-30]); expect(pg.get_by_text("Can't open this plan")).to_be_visible(); audit('shared-broken')
         pg.goto(U + '/#/plans'); pg.get_by_role('radio', name='Pounds (lb)').click(); audit('settings-lb')

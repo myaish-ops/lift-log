@@ -31,7 +31,7 @@ function gain(lift, month) {
   const earlier = best(ok.filter((e) => monthOf(e.date) < month).map(read));
   const from = earlier ?? read(mine[0]);
   const to = best(mine.map(read));
-  if (from === null || to === null || to <= from * 1.001) return null;
+  if (from === null || to === null || to < from * 1.005) return null;
   return { key: lift.key, name: lift.name, kind: lift.kind, from, to, share: to / from - 1 };
 }
 

@@ -1,14 +1,26 @@
 // Opened from a shared link: a look at the plan, and one button to use it.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { decodePlan, encodePlan, planUrl } from '../lib/planLink.js';
 import { liftFor } from '../data/progress.js';
-import { savePlan } from '../data/plans.js';
+import { savePlan, listPlans, loadPlan, planToDraft } from '../data/plans.js';
 import { useLive } from '../lib/useLive.js';
 import { getMeta } from '../data/db.js';
 import { formatTarget } from '../domain/workout.js';
 import { formatSteps } from '../domain/pyramid.js';
+import { breakable } from '../lib/breakable.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
+
+/** The plan already saved from this link, if it is still exactly the same. */
+async function sameAs(draft) {
+  const want = await encodePlan(draft);
+  for (const p of await listPlans()) {
+    if (p.name !== draft.name) continue;
+    const plan = await loadPlan(p.id);
+    if (plan && (await encodePlan(planToDraft(plan))) === want) return p.id;
+  }
+  return null;
+}
 
 const isIphoneBrowser = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
 
@@ -18,9 +30,14 @@ export function SharedPlan({ payload }) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const activeId = useLive(async () => (await getMeta('activePlanId')) ?? null, []);
+  const saving = useRef(false);
   useEffect(() => {
     let alive = true;
-    decodePlan(payload, (k) => !!liftFor(`k:${k}`)).then((r) => { if (alive) setResult(r); });
+    (async () => {
+      const r = await decodePlan(payload, (k) => !!liftFor(`k:${k}`));
+      const have = r.ok ? await sameAs(r.draft).catch(() => null) : null;
+      if (alive) setResult({ ...r, have });
+    })();
     return () => { alive = false; };
   }, [payload]);
 
@@ -43,6 +60,8 @@ export function SharedPlan({ payload }) {
   const { draft } = result;
   const total = draft.days.reduce((n, d) => n + d.exercises.length, 0);
   const use = async () => {
+    if (saving.current) return; // a double tap
+    saving.current = true;
     setBusy(true); setError('');
     try {
       const { planId } = await savePlan(draft, { source: 'shared' });
@@ -50,17 +69,25 @@ export function SharedPlan({ payload }) {
     } catch (e) {
       console.error('[liftlog] shared plan', e);
       setError("The plan couldn't be saved. Try again.");
+      saving.current = false;
       setBusy(false);
     }
   };
   return (
     <main class="screen">
-      {head(draft.name)}
-      <section class="card card-accent stack-3">
-        <p class="small">{draft.days.length} {draft.days.length === 1 ? 'day' : 'days'}, {total} {total === 1 ? 'exercise' : 'exercises'}. You get your own copy: change it as you like.{activeId ? ' Your current plan stays saved, and this one becomes the active plan.' : ''}</p>
-        <button class="btn-primary" disabled={busy} onClick={use}>{busy ? 'Saving…' : 'Use this plan'}</button>
-        {error && <span class="field-msg" role="alert">{error}</span>}
-      </section>
+      {head(breakable(draft.name))}
+      {result.have ? (
+        <section class="card card-accent stack-3">
+          <p class="small">You already have this plan.</p>
+          <a class="btn-primary" href={href('plan', result.have)}>Open it</a>
+        </section>
+      ) : (
+        <section class="card card-accent stack-3">
+          <p class="small">{draft.days.length} {draft.days.length === 1 ? 'day' : 'days'}, {total} {total === 1 ? 'exercise' : 'exercises'}. You get your own copy: change it as you like.{activeId ? ' Your current plan stays saved, and this one becomes the active plan.' : ''}</p>
+          <button class="btn-primary" disabled={busy} onClick={use}>{busy ? 'Saving…' : 'Use this plan'}</button>
+          {error && <span class="field-msg" role="alert">{error}</span>}
+        </section>
+      )}
       {isIphoneBrowser() && (
         <section class="card stack-3">
           <p class="muted small">Already have Lift Log on your Home Screen? On iPhone that app keeps its own data, so add the plan there: copy this link, open Lift Log, then go to Plans, Bring yours, and paste it.</p>
