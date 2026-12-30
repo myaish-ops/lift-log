@@ -3,6 +3,7 @@
 import Dexie from 'dexie';
 import { matchExercise, historyKey, LIBRARY_VERSION } from './library.js';
 import { setPlan } from '../domain/pyramid.js';
+import { BARS } from '../domain/plates.js';
 
 export const db = new Dexie('liftlog');
 
@@ -99,3 +100,10 @@ export async function askToPersist() {
 }
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+/** What the person said each bar weighs, by type; undefined where they haven't been asked yet. */
+export async function barWeights() {
+  const out = {};
+  for (const [type, bar] of Object.entries(BARS)) out[type] = (await getMeta(bar.setting)) ?? undefined;
+  return out;
+}

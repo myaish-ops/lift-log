@@ -638,3 +638,12 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .tile-label > svg, .link-row > svg, .week-line > svg { flex: none; }
 .card-accent > p { margin: 0; }
 .btn-small:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* How heavy is the bar? */
+.bar-ask { display: grid; gap: 10px; padding: 12px; border-radius: var(--radius-m); background: var(--accent-tint); border: 1px solid var(--accent-line); }
+.bar-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.bar-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.bar-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.bar-change { justify-self: start; align-self: flex-start; background: none; border: 0; padding: 0; color: var(--text-muted); font-family: inherit; cursor: pointer; }
+.bar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.bar-grid .text-input { width: 100%; min-width: 0; box-sizing: border-box; }

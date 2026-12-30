@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { db, getMeta, setMeta } from '../data/db.js';
+import { db, getMeta, setMeta, barWeights } from '../data/db.js';
+import { BarAsk } from '../ui/BarWeight.jsx';
 import {
   loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, finishSession, discardSession, swapExercise,
 } from '../data/sessions.js';
@@ -12,7 +13,7 @@ import { isComparable, countedSets, fmtKg } from '../domain/sets.js';
 import { checkField, missingMessage } from '../domain/validate.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
-import { platesFor, usesPlates, defaultBar } from '../domain/plates.js';
+import { platesFor, barTypeOf, BARS } from '../domain/plates.js';
 import { liftFor } from '../data/progress.js';
 import { useWakeLock } from '../lib/wakeLock.js';
 
@@ -32,6 +33,7 @@ export function Logger({ id }) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const keepAwake = useLive(async () => (await getMeta('keepAwake')) ?? true, []);
+  const bars = useLive(barWeights, []);
   useWakeLock(keepAwake === true && session?.status === 'in_progress');
 
   if (session === undefined || lastTimes === undefined) return <main class="screen" aria-busy="true" />;
@@ -47,6 +49,15 @@ export function Logger({ id }) {
   const done = session.exercises.flatMap((e) => e.sets).filter((s) => s.completed && s.kind === 'working').length;
   const total = session.exercises.flatMap((e) => e.sets).filter((s) => s.kind === 'working').length;
   const editingPast = session.status === 'completed';
+  // Each kind of bar is asked about once, on the first exercise that uses it.
+  const askFor = new Set();
+  if (bars && !editingPast) {
+    const seen = new Set();
+    for (const e of session.exercises) {
+      const type = barTypeFor(e);
+      if (type && bars[type] === undefined && !seen.has(type)) { seen.add(type); askFor.add(e.id); }
+    }
+  }
 
   const finish = async () => {
     if (!editingPast && done === 0 && !confirmEmpty) { setConfirmEmpty(true); document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -84,11 +95,11 @@ export function Logger({ id }) {
         <section key={block.key} class="superset" aria-label={`Superset ${block.group}`}>
           <div class="kicker row-gap superset-label"><Icon name="link" size={13} strokeWidth={2.2} />Superset {block.group} · rest after the last one</div>
           {block.items.map((ex, i) => (
-            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} />
+            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} bars={bars ?? {}} askBar={askFor.has(ex.id)} />
           ))}
         </section>
       ) : (
-        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} />
+        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} bars={bars ?? {}} askBar={askFor.has(block.items[0].id)} />
       )))}
 
       {!editingPast && (
@@ -212,7 +223,11 @@ function RestTimer() {
 
 // ---------- one exercise ----------
 
-function ExerciseCard({ ex, last, noRest = false }) {
+/** The kind of bar this exercise loads, or null. */
+const barTypeFor = (ex) => (ex.kind === 'weighted' && ex.libKey ? barTypeOf(liftFor(`k:${ex.libKey}`)) : null);
+
+function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
+  const [changingBar, setChangingBar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [swapping, setSwapping] = useState(false);
   const lastWorking = last ? countedSets(last) : [];
@@ -225,16 +240,16 @@ function ExerciseCard({ ex, last, noRest = false }) {
   });
   const rest = noRest ? 0 : restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
   const anyDone = ex.sets.some((s) => s.completed);
-  const barSetting = useLive(async () => (await getMeta('barKg')) ?? 20, []);
   const lift = ex.libKey ? liftFor(`k:${ex.libKey}`) : null;
   // Plate helper: the weight of the next set to do (typed, or last time's), else the last one done.
   let plateKg = null;
-  if (usesPlates(lift) && ex.kind === 'weighted') {
+  const barType = barTypeFor(ex);
+  if (barType) {
     const open = rows.find((r) => r.set.kind === 'working' && !r.set.completed);
     plateKg = open ? open.set.loadKg ?? lastWorking[open.workingIndex]?.loadKg ?? null : null;
     if (plateKg === null) plateKg = [...ex.sets].reverse().find((x) => x.completed && x.loadKg)?.loadKg ?? null;
   }
-  const bar = defaultBar(lift, barSetting ?? 20);
+  const bar = barType ? bars[barType] ?? BARS[barType].standard : 0;
   // Dumbbells are logged as the weight of one dumbbell.
   const each = ex.kind === 'weighted' && (lift?.equipment === 'dumbbell' || (!lift && /\b(dumb+ell|db)\b/i.test(ex.name)));
   const plates = plateKg ? platesFor(plateKg, bar) : null;
@@ -260,14 +275,14 @@ function ExerciseCard({ ex, last, noRest = false }) {
           {ex.swappedFrom && <div class="muted small">Swapped from {ex.swappedFrom}</div>}
           {plates && (
             <div class="plates" aria-live="polite">
-              {plates.underBar ? <span class="muted small">{fmtKg(plateKg)} kg is under the {fmtKg(bar)} kg bar</span> : (
+              {plates.underBar ? <span class="muted small">{fmtKg(plateKg)} kg is under the {fmtKg(bar)} kg bar. Enter the total, bar included.</span> : (
                 <>
                   <span class="plate-stack" aria-hidden="true">
                     {plates.perSide.map((p, i) => <i key={i} class={`plate p${String(p).replace('.', '_')}`} />)}
                   </span>
                   <span class="small">
                     {plates.perSide.length ? <>Each side: <strong>{plates.perSide.map(fmtKg).join(' + ')}</strong></> : 'Just the bar'}
-                    <span class="muted"> · {fmtKg(plateKg)} kg on a {fmtKg(bar)} kg bar{plates.shortBy ? ` (${fmtKg(plates.shortBy)} kg short)` : ''}</span>
+                    <span class="muted"> · {fmtKg(plateKg)} kg {bar ? `on ${/^(8|11|18)(\D|$)/.test(fmtKg(bar)) ? 'an' : 'a'} ${fmtKg(bar)} kg bar` : 'of plates, bar not counted'}{plates.shortBy ? ` (${fmtKg(plates.shortBy)} kg short)` : ''}</span>
                   </span>
                 </>
               )}
@@ -286,6 +301,9 @@ function ExerciseCard({ ex, last, noRest = false }) {
         </div>
       </div>
       {showNotes && <p class="notes">{ex.notes}</p>}
+      {askBar || changingBar
+        ? <BarAsk type={barType} current={bars[barType]} onDone={() => setChangingBar(false)} />
+        : plates && <button type="button" class="text-link small bar-change" onClick={() => setChangingBar(true)}>Change bar weight</button>}
       {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
       {steps && last && <div class="chip chip-good"><Icon name="target" size={14} />Each set: one more rep, or more weight once you hit the top</div>}
       {swapping && (

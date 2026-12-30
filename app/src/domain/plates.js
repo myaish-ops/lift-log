@@ -4,11 +4,34 @@ export const PLATES_KG = [25, 20, 15, 10, 5, 2.5, 1.25];
 
 // Barbell lifts loaded at both ends. (Landmine and T-bar rows load one end, so they're left out.)
 const ONE_END = new Set(['landmine-press', 't-bar-row']);
-export function usesPlates(lift) {
-  if (!lift || ONE_END.has(lift.key)) return false;
-  return lift.equipment === 'barbell' || lift.equipment === 'ez-bar';
+const TRAP_BAR = new Set(['trap-bar-deadlift']);
+
+/**
+ * The bars people load, the setting each weight is kept in, and the weight used until they say.
+ * EZ, trap and Smith bars differ between gyms, so the standard is the most usual one.
+ */
+export const BARS = {
+  barbell: { setting: 'barKg', name: 'Barbell', ask: 'barbell', standard: 20, common: [20, 15, 10] },
+  ez: { setting: 'ezBarKg', name: 'EZ bar', ask: 'EZ bar', standard: 10, common: [7.5, 10, 12] },
+  trap: { setting: 'trapBarKg', name: 'Trap bar', ask: 'trap bar', standard: 25, common: [20, 25, 30] },
+  smith: { setting: 'smithBarKg', name: 'Smith machine bar', ask: 'Smith machine bar', standard: 10, common: [7, 10, 15, 20] },
+};
+export const BAR_MAX = 60;
+
+/** Which bar a lift uses, or null when it isn't loaded with plates at both ends. */
+export function barTypeOf(lift) {
+  if (!lift || ONE_END.has(lift.key)) return null;
+  if (TRAP_BAR.has(lift.key)) return 'trap';
+  return { barbell: 'barbell', 'ez-bar': 'ez', smith: 'smith' }[lift.equipment] ?? null;
 }
-export const defaultBar = (lift, barKg = 20) => (lift?.equipment === 'ez-bar' ? 10 : barKg);
+
+/** "7,5" or "7.5" → 7.5; empty, 0 to 60 only, else null. */
+export function parseBar(text) {
+  const t = String(text ?? '').trim().replace(',', '.');
+  if (!/^\d{1,2}(\.\d+)?$/.test(t)) return null;
+  const n = Math.round(Number(t) * 100) / 100;
+  return n <= BAR_MAX ? n : null;
+}
 
 /**
  * @param {number} totalKg weight on the bar, bar included

@@ -96,7 +96,7 @@ with sync_playwright() as p:
     # Bar weight setting
     pg.goto(U + '/#/plans')
     try:
-        pg.get_by_label('Barbell weight').select_option(label='15 kg', timeout=4000)
+        pg.get_by_label('Barbell weight').fill('15'); pg.get_by_label('Barbell weight').press('Enter')
     except Exception:
         print('   plans:', pg.evaluate('location.hash'), pg.locator('body').inner_text()[:600].replace('\n', ' / ')); raise
 

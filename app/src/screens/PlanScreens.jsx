@@ -1,7 +1,8 @@
 // Plans: list and switch, look at one, build or edit, and bring one in.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { db, getMeta, setMeta } from '../data/db.js';
+import { db, getMeta, setMeta, barWeights } from '../data/db.js';
+import { BarSettings } from '../ui/BarWeight.jsx';
 import {
   listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf,
   listCustomExercises,
@@ -41,8 +42,8 @@ export function Plans() {
   const plans = useLive(listPlans);
   const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
   const accent = useLive(async () => (await getMeta('accent')) ?? 'green');
-  const barKg = useLive(async () => (await getMeta('barKg')) ?? 20);
-  if (plans === undefined || weekStart === undefined || accent === undefined || barKg === undefined) return <main class="screen" aria-busy="true" />;
+  const bars = useLive(barWeights);
+  if (plans === undefined || weekStart === undefined || accent === undefined || bars === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
     <main class="screen">
@@ -125,13 +126,7 @@ export function Plans() {
             ))}
           </div>
         </div>
-        <label class="field">
-          <span class="field-label">Barbell weight</span>
-          <select class="text-input" value={barKg} onChange={(e) => setMeta('barKg', Number(e.currentTarget.value))}>
-            {[20, 15, 10, 7.5].map((kg) => <option key={kg} value={kg}>{kg} kg</option>)}
-          </select>
-          <span class="field-hint">Used by the plate helper on barbell lifts.</span>
-        </label>
+        <BarSettings weights={bars} />
         <WorkoutAids />
         <ShareName />
         <AppVersion />

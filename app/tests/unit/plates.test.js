@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { platesFor, usesPlates, defaultBar } from '../../src/domain/plates.js';
+import { platesFor, barTypeOf, parseBar, BARS } from '../../src/domain/plates.js';
 
 test('plates per side', () => {
   assert.deepEqual(platesFor(100, 20), { perSide: [25, 15], shortBy: 0 });
@@ -13,12 +13,20 @@ test('plates per side', () => {
   assert.deepEqual(platesFor(42.5, 15), { perSide: [10, 2.5, 1.25], shortBy: 0 });
 });
 
-test('which lifts use plates', () => {
-  assert.equal(usesPlates({ key: 'barbell-bench-press', equipment: 'barbell' }), true);
-  assert.equal(usesPlates({ key: 'ez-bar-curl', equipment: 'ez-bar' }), true);
-  assert.equal(usesPlates({ key: 't-bar-row', equipment: 'barbell' }), false);
-  assert.equal(usesPlates({ key: 'dumbbell-curl', equipment: 'dumbbell' }), false);
-  assert.equal(usesPlates(null), false);
-  assert.equal(defaultBar({ equipment: 'ez-bar' }, 20), 10);
-  assert.equal(defaultBar({ equipment: 'barbell' }, 15), 15);
+test('which bar a lift uses', () => {
+  assert.equal(barTypeOf({ key: 'barbell-bench-press', equipment: 'barbell' }), 'barbell');
+  assert.equal(barTypeOf({ key: 'ez-bar-curl', equipment: 'ez-bar' }), 'ez');
+  assert.equal(barTypeOf({ key: 'smith-machine-squat', equipment: 'smith' }), 'smith');
+  assert.equal(barTypeOf({ key: 'trap-bar-deadlift', equipment: 'other' }), 'trap');
+  assert.equal(barTypeOf({ key: 't-bar-row', equipment: 'barbell' }), null);
+  assert.equal(barTypeOf({ key: 'dumbbell-curl', equipment: 'dumbbell' }), null);
+  assert.equal(barTypeOf(null), null);
+});
+
+test('bar weights are read safely, and each has a standard among its choices', () => {
+  assert.equal(parseBar('7,5'), 7.5);
+  assert.equal(parseBar('0'), 0, 'counting plates only');
+  for (const bad of ['', 'abc', '61', '100', '-5']) assert.equal(parseBar(bad), null, bad);
+  for (const b of Object.values(BARS)) assert.ok(b.common.includes(b.standard), b.name);
+  assert.deepEqual(platesFor(40, 0), { perSide: [20], shortBy: 0 }, 'a bar counted as 0 leaves just the plates');
 });

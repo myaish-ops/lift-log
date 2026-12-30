@@ -18,7 +18,7 @@ export const SYNCED = [
   { table: 'sets', pk: 'id' },
   { table: 'exercises', pk: 'key' },
 ];
-export const SYNCED_SETTINGS = ['activePlanId', 'weekStart', 'exerciseLinks', 'accent', 'barKg', 'shareName'];
+export const SYNCED_SETTINGS = ['activePlanId', 'weekStart', 'exerciseLinks', 'accent', 'barKg', 'ezBarKg', 'trapBarKg', 'smithBarKg', 'shareName'];
 /** Body weight: one setting per day ("bw:2026-12-30"), so two phones can each add days without clashing. */
 export const WEIGHT_PREFIX = 'bw:';
 export const isSyncedSetting = (key) => SYNCED_SETTINGS.includes(key) || String(key).startsWith(WEIGHT_PREFIX);
@@ -26,7 +26,8 @@ export const isSyncedSetting = (key) => SYNCED_SETTINGS.includes(key) || String(
  * Settings the app never deletes (a removed weight is saved as empty instead). If the cloud says one
  * was deleted, an older version of the app did it, because it didn't know the setting: keep ours.
  */
-export const neverDeleted = (kind, id) => kind === 'settings' && (id === 'shareName' || String(id).startsWith(WEIGHT_PREFIX));
+const NEVER_DELETED = new Set(['shareName', 'ezBarKg', 'trapBarKg', 'smithBarKg']);
+export const neverDeleted = (kind, id) => kind === 'settings' && (NEVER_DELETED.has(id) || String(id).startsWith(WEIGHT_PREFIX));
 
 /** A fast 53-bit string hash (cyrb53), as a short string. */
 export function hashText(str) {

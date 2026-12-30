@@ -11,7 +11,8 @@ const FAQ = [
     ['Does it work with no signal?', 'Yes. Everything saves on your phone first. If you\'re signed in, it syncs when you\'re back online. Only reading a plan with AI, signing in and syncing need the internet.'],
   ]],
   ['Logging weights', [
-    ['What do I enter for a barbell?', 'The total weight, bar included. A 20 kg bar with 25 kg on each side is 70. The app shows which plates go on each side. If your bar isn\'t 20 kg, change it in Plans, under Settings.'],
+    ['What do I enter for a barbell?', 'The total weight, bar included. A 20 kg bar with 25 kg on each side is 70. The app shows which plates go on each side.'],
+    ['I don\'t know how heavy the bar is. What now?', 'Tap "I don\'t know" when the app asks, and it uses the usual weight: 20 kg for a barbell, 10 for an EZ bar, 25 for a trap bar and 10 for a Smith machine. EZ, trap and Smith bars differ between gyms, so ask the staff if you can. Change it any time in Plans, under Settings. What matters most is using the same number every time.'],
     ['What do I enter for dumbbells?', 'The weight of one dumbbell, the number written on it. For two 20s, type 20. The column says "kg each" as a reminder.'],
     ['What about cable machines?', 'The weight where the pin is, plus any small add-on weight. With two handles, enter one side. If the stack is in pounds, multiply by 0.45. Different machines feel different at the same number, so compare like with like.'],
     ['And bodyweight or assisted exercises?', 'For pull-ups and push-ups, "+kg" is extra weight you add, so leave it empty for just your body. For assisted machines, enter the help the machine gives: less is better.'],
