@@ -101,6 +101,9 @@ export async function askToPersist() {
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
+/** The plates ticked in Settings, per unit (undefined where never changed). */
+export const gymPlates = async () => ({ kg: await getMeta('platesKg'), lb: await getMeta('platesLb') });
+
 /** What the person said each bar weighs, by type; undefined where they haven't been asked yet. */
 export async function barWeights() {
   const out = {};

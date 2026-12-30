@@ -33,7 +33,7 @@ def at(pg, dt):
 def fill_exercise(pg, card, name, week, *, skip_last=False, warmup=False, drop=False):
     """Types and ticks every working set of one exercise card."""
     if warmup:
-        card.get_by_role('button', name='Warm-up').click()
+        card.get_by_role('button', name='Warm-up', exact=True).click()
     if drop:
         card.get_by_role('button', name='Drop set').click()
     labels = card.locator('input[aria-label^="Set "]').evaluate_all('els => els.map(e => e.getAttribute("aria-label"))')

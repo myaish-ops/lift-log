@@ -3,7 +3,9 @@ import { loadSession, exposuresFor, setLightDay, setFeel, completedSessions } fr
 import { sessionVerdict, previousComparable, whatToBeat } from '../domain/progression.js';
 import { headlineOf, milestonesCrossed, weekLine, feelHint, FEELS } from '../domain/afterWorkout.js';
 import { detectRecords } from '../domain/records.js';
-import { countedSets, fmtKg, summarize } from '../domain/sets.js';
+import { countedSets, summarize } from '../domain/sets.js';
+import { fmtWU, toShown } from '../domain/units.js';
+import { loadUnits } from '../data/units.js';
 import { round1 } from '../domain/e1rm.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
@@ -29,36 +31,39 @@ export function Summary({ id, mode = 'summary' }) {
     const session = await loadSession(id);
     if (!session) return null;
     const rows = [];
+    const units = await loadUnits();
     for (const ex of session.exercises) {
       const history = await exposuresFor(ex, { includeSessionId: id });
       const i = history.findIndex((h) => h.sessionId === id);
       if (i < 0) continue;
       const current = history[i];
       const before = history.slice(0, i);
+      const unit = units.of(ex.historyKey);
       rows.push({
         ex,
-        verdict: sessionVerdict(previousComparable(history, i), current),
+        unit,
+        verdict: sessionVerdict(previousComparable(history, i), current, unit),
         records: detectRecords(before, current),
         summary: summarize(current),
         counted: countedSets(current),
-        next: whatToBeat(current, ex.target, { kind: ex.kind }),
+        next: whatToBeat(current, ex.target, { kind: ex.kind, unit }),
       });
     }
-    return { session, rows, ...(await context(session)) };
+    return { session, rows, appUnit: units.app, ...(await context(session)) };
   }, [id]);
 
   if (data === undefined) return <main class="screen" aria-busy="true" />;
   if (data === null) return <main class="screen"><p class="muted body">This session no longer exists.</p></main>;
 
-  const { session, rows, totals, dates, planned: planDays, weekStart, feels } = data;
+  const { session, rows, totals, dates, planned: planDays, weekStart, feels, appUnit } = data;
   const sets = rows.reduce((n, r) => n + r.counted.length, 0);
   const planned = session.exercises.reduce((n, e) => n + e.sets.filter((s) => s.kind === 'working').length, 0);
   const mins = session.endedAt ? Math.round((Date.parse(session.endedAt) - Date.parse(session.startedAt)) / 60000) : null;
-  const records = rows.flatMap((r) => r.records.map((rec) => ({ ...rec, name: r.ex.name, kind: r.ex.kind })));
+  const records = rows.flatMap((r) => r.records.map((rec) => ({ ...rec, name: r.ex.name, kind: r.ex.kind, unit: r.unit })));
   const counts = { progressed: 0, held: 0, dropped: 0 };
   for (const r of rows) if (r.verdict.verdict) counts[r.verdict.verdict] += 1;
   const headline = headlineOf(counts, records, { lightDay: session.lightDay, firstEver: totals?.index === 0, setsDone: sets });
-  const milestones = mode === 'summary' && totals ? milestonesCrossed(totals.before, totals.after) : [];
+  const milestones = mode === 'summary' && totals ? milestonesCrossed(totals.before, totals.after, appUnit) : [];
   const week = mode === 'summary' && dates.length ? weekLine(dates, session.localDate, planDays, weekStart) : null;
   const nextUp = rows.filter((r) => r.counted.length && r.next);
   const hint = feelHint(feels);
@@ -115,7 +120,7 @@ export function Summary({ id, mode = 'summary' }) {
           <div key={r.ex.id} class="list-row row-between">
             <div class="stack-1 shrink">
               <div class="name">{r.ex.name}</div>
-              {r.counted.length > 0 && <div class="small">{setsLine(r.ex)}{extrasLine(r.ex)}</div>}
+              {r.counted.length > 0 && <div class="small">{setsLine(r.ex, r.unit)}{extrasLine(r.ex)}</div>}
               <div class="muted small">{r.counted.length ? r.verdict.verdict ? r.verdict.reason : 'First time logged' : 'No sets done'}</div>
             </div>
             {r.counted.length ? <Pill verdict={r.verdict.verdict} /> : <span class="pill pill-new">Skipped</span>}
@@ -163,7 +168,7 @@ export function Summary({ id, mode = 'summary' }) {
         )}
       </div>
       {session.lightDay && <p class="muted small">Light days are left out of comparisons, so a planned easy session never reads as a drop.</p>}
-      {sets > 0 && <ShareWorkout session={session} rows={rows} records={records} sets={sets} mins={mins} />}
+      {sets > 0 && <ShareWorkout session={session} rows={rows} records={records} sets={sets} mins={mins} unit={appUnit} />}
     </main>
   );
 }
@@ -195,11 +200,11 @@ async function context(session) {
 }
 
 function recordValue(r, v) {
-  if (r.type === 'reps-at-load') return `${v} reps at ${fmtKg(r.loadKg)} kg`;
-  if (r.type === 'e1rm') return `~${round1(v).toFixed(1)} kg`;
+  if (r.type === 'reps-at-load') return `${v} reps at ${fmtWU(r.loadKg, r.unit)}`;
+  if (r.type === 'e1rm') return `~${round1(toShown(v, r.unit)).toFixed(1)} ${r.unit}`;
   if (r.type === 'distance') return `${v} m`;
   if (r.type === 'duration') return `${Math.round(v / 60)} min`;
-  return `${fmtKg(v)} kg`;
+  return fmtWU(v, r.unit);
 }
 
 function Pill({ verdict }) {
@@ -220,7 +225,7 @@ function extrasLine(ex) {
 
 const fileName = (t) => `${t}.png`.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ');
 
-function ShareWorkout({ session, rows, records, sets, mins }) {
+function ShareWorkout({ session, rows, records, sets, mins, unit }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const share = async () => {
@@ -231,9 +236,10 @@ function ShareWorkout({ session, rows, records, sets, mins }) {
         dayName: session.dayName,
         date: dateLabel.format(new Date(`${session.localDate}T12:00:00`)),
         sets,
-        volumeKg,
+        volume: toShown(volumeKg, unit),
+        unit,
         minutes: mins,
-        lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex), loads: r.counted.map((x) => (r.ex.kind === 'time' ? x.durationS : r.ex.kind === 'distance' ? x.distanceM : (x.loadKg || 1) * x.reps)) })),
+        lines: rows.filter((r) => r.counted.length).map((r) => ({ name: r.ex.name, sets: setsLine(r.ex, r.unit), loads: r.counted.map((x) => (r.ex.kind === 'time' ? x.durationS : r.ex.kind === 'distance' ? x.distanceM : (x.loadKg || 1) * x.reps)) })),
         records: records.map((r) => ({ name: r.name, label: RECORD_NAMES[r.type].toLowerCase(), value: recordValue(r, r.value) })),
         handle: (await getMeta('shareName')) ?? '',
       });

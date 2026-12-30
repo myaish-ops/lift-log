@@ -7,6 +7,7 @@
 // are suggestions for the first time only; after that, last time's numbers lead.
 
 import { parseNumber } from './parse.js';
+import { stepWeight, toKg } from './units.js';
 
 const ARROW = /\s*(?:→|->|>|,|\/|;)\s*/;
 const STEP = /^(\d{1,3})(?:\s*(?:-|–|—|to)\s*(\d{1,3}))?$/i;
@@ -60,10 +61,10 @@ export function stepsFromNotes(notes) {
   const reps = readSteps(m[1].replace(/\s+/g, ''));
   if (!reps) return null;
   let loads = null;
-  const l = s.match(/e\.?g\.?\s*([\d.,\s→\->/]+\d)\s*kg/i);
+  const l = s.match(/e\.?g\.?\s*([\d.,\s→\->/]+\d)\s*(kg|lbs?|pounds?)\b/i);
   if (l) {
     const nums = l[1].split(/\s*(?:→|->|>|\/)\s*/).map((x) => parseNumber(x.trim()));
-    if (nums.length === reps.length && nums.every((n) => n !== null && n >= 0)) loads = nums;
+    if (nums.length === reps.length && nums.every((n) => n !== null && n >= 0)) loads = /^kg/i.test(l[2]) ? nums : nums.map((n) => toKg(n, 'lb'));
   }
   return { reps, loads };
 }
@@ -89,11 +90,11 @@ export function formatSteps(reps) {
  * What to aim for on one pyramid set, given that set last time.
  * More reps at the same weight until the top of the step, then more weight.
  */
-export function stepHint(step, lastSet, { kind = 'weighted', stepKg = 2.5 } = {}) {
+export function stepHint(step, lastSet, { kind = 'weighted', unit = 'kg' } = {}) {
   if (!lastSet || lastSet.reps === null || lastSet.reps === undefined) return null;
   const load = lastSet.loadKg ?? 0;
   if (lastSet.reps >= step.max) {
-    const next = kind === 'assisted' ? Math.max(0, load - stepKg) : load + stepKg;
+    const next = stepWeight(load, unit, kind === 'assisted' ? -1 : 1);
     return { loadKg: next, reps: step.min, up: true };
   }
   return { loadKg: load, reps: lastSet.reps + 1, up: false };

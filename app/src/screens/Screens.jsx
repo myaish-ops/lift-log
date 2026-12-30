@@ -3,6 +3,7 @@ import { useLive } from '../lib/useLive.js';
 import { useEffect, useState } from 'preact/hooks';
 import { loadTraining, liftsFrom, getLinks, resolveKey, setsLine } from '../data/progress.js';
 import { countedSets } from '../domain/sets.js';
+import { loadUnits } from '../data/units.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href, go } from '../router.js';
 
@@ -21,12 +22,12 @@ function Header({ kicker, title }) {
 
 export function History({ filter = null }) {
   const data = useLive(async () => {
-    const [training, links] = await Promise.all([loadTraining(), getLinks()]);
-    return { training: [...training].reverse(), lifts: liftsFrom(training), links };
+    const [training, links, units] = await Promise.all([loadTraining(), getLinks(), loadUnits()]);
+    return { training: [...training].reverse(), lifts: liftsFrom(training), links, units };
   }, []);
   const [picking, setPicking] = useState(false);
   if (data === undefined) return <main class="screen" aria-busy="true" />;
-  const { training, lifts, links } = data;
+  const { training, lifts, links, units } = data;
   const key = filter ? resolveKey(filter, links) : null;
   const lift = key ? lifts.find((l) => l.key === key) : null;
   const shown = key ? training.filter((s) => s.exercises.some((e) => e.exerciseId === key && countedSets(e).length)) : training;
@@ -73,7 +74,7 @@ export function History({ filter = null }) {
                     <a key={s.id} class="list-row row-between link-row" href={href('session', s.id)}>
                       <div class="stack-1">
                         <div class="name">{s.dayName}</div>
-                        <div class="muted small">{shortDate.format(new Date(`${s.date}T12:00:00`))} · {ex ? setsLine(ex) : `${working(s)} sets`}{s.lightDay ? ' · light day' : ''}</div>
+                        <div class="muted small">{shortDate.format(new Date(`${s.date}T12:00:00`))} · {ex ? setsLine(ex, units.of(key)) : `${working(s)} sets`}{s.lightDay ? ' · light day' : ''}</div>
                       </div>
                       <Icon name="arrowRight" size={18} />
                     </a>

@@ -1,6 +1,7 @@
 // What the app says when a workout is done: a headline, milestones, the week so far, and a note
 // from how the last sessions felt. Plain functions over the person's own numbers.
 import { weekStartOf, addDays } from './dates.js';
+import { KG_PER_LB } from './units.js';
 
 /**
  * One line that fits the session.
@@ -31,6 +32,8 @@ export const WORKOUT_STEPS = [5, 10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 5
 export const SET_STEPS = [100, 250, 500, 1000, 2500, 5000, 10000, 25000];
 export const TONNE_STEPS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
 
+export const LB_STEPS = [25_000, 50_000, 100_000, 250_000, 500_000, 1_000_000, 2_500_000, 5_000_000, 10_000_000];
+
 const ordinal = (n) => {
   const s = ['th', 'st', 'nd', 'rd'];
   const v = n % 100;
@@ -44,15 +47,20 @@ const grouped = (n) => new Intl.NumberFormat('en-GB').format(n);
  * @param {{ workouts: number, sets: number, kg: number }} after totals including it
  * @returns {string[]}
  */
-export function milestonesCrossed(before, after) {
+export function milestonesCrossed(before, after, unit = 'kg') {
   const out = [];
   const crossed = (steps, a, b) => steps.filter((x) => a < x && b >= x).at(-1);
   const w = crossed(WORKOUT_STEPS, before.workouts, after.workouts);
   if (w) out.push(`${ordinal(w)} workout`);
   const s = crossed(SET_STEPS, before.sets, after.sets);
   if (s) out.push(`${grouped(s)} sets logged`);
-  const t = crossed(TONNE_STEPS, before.kg / 1000, after.kg / 1000);
-  if (t) out.push(`${grouped(t)} tonnes lifted in total`);
+  if (unit === 'lb') {
+    const p = crossed(LB_STEPS, before.kg / KG_PER_LB, after.kg / KG_PER_LB);
+    if (p) out.push(`${grouped(p)} lb lifted in total`);
+  } else {
+    const t = crossed(TONNE_STEPS, before.kg / 1000, after.kg / 1000);
+    if (t) out.push(`${grouped(t)} tonnes lifted in total`);
+  }
   return out;
 }
 

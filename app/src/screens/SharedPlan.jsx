@@ -1,0 +1,108 @@
+// Opened from a shared link: a look at the plan, and one button to use it.
+import { useEffect, useState } from 'preact/hooks';
+import { decodePlan, encodePlan, planUrl } from '../lib/planLink.js';
+import { liftFor } from '../data/progress.js';
+import { savePlan } from '../data/plans.js';
+import { useLive } from '../lib/useLive.js';
+import { getMeta } from '../data/db.js';
+import { formatTarget } from '../domain/workout.js';
+import { formatSteps } from '../domain/pyramid.js';
+import { Icon } from '../ui/Icon.jsx';
+import { go, href } from '../router.js';
+
+const isIphoneBrowser = () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
+
+export function SharedPlan({ payload }) {
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [copied, setCopied] = useState(false);
+  const activeId = useLive(async () => (await getMeta('activePlanId')) ?? null, []);
+  useEffect(() => {
+    let alive = true;
+    decodePlan(payload, (k) => !!liftFor(`k:${k}`)).then((r) => { if (alive) setResult(r); });
+    return () => { alive = false; };
+  }, [payload]);
+
+  if (!result || activeId === undefined) return <main class="screen" aria-busy="true" />;
+  const head = (title) => (
+    <header class="stack-1">
+      <div class="kicker">Shared with you</div>
+      <h1 class="title">{title}</h1>
+    </header>
+  );
+  if (!result.ok) {
+    return (
+      <main class="screen">
+        {head("Can't open this plan")}
+        <p class="body card" role="alert">{result.error}</p>
+        <a class="btn-secondary" href={href('plans')}>Go to Plans</a>
+      </main>
+    );
+  }
+  const { draft } = result;
+  const total = draft.days.reduce((n, d) => n + d.exercises.length, 0);
+  const use = async () => {
+    setBusy(true); setError('');
+    try {
+      const { planId } = await savePlan(draft, { source: 'shared' });
+      go('plan', planId);
+    } catch (e) {
+      console.error('[liftlog] shared plan', e);
+      setError("The plan couldn't be saved. Try again.");
+      setBusy(false);
+    }
+  };
+  return (
+    <main class="screen">
+      {head(draft.name)}
+      <section class="card card-accent stack-3">
+        <p class="small">{draft.days.length} {draft.days.length === 1 ? 'day' : 'days'}, {total} {total === 1 ? 'exercise' : 'exercises'}. You get your own copy: change it as you like.{activeId ? ' Your current plan stays saved, and this one becomes the active plan.' : ''}</p>
+        <button class="btn-primary" disabled={busy} onClick={use}>{busy ? 'Saving…' : 'Use this plan'}</button>
+        {error && <span class="field-msg" role="alert">{error}</span>}
+      </section>
+      {isIphoneBrowser() && (
+        <section class="card stack-3">
+          <p class="muted small">Already have Lift Log on your Home Screen? On iPhone that app keeps its own data, so add the plan there: copy this link, open Lift Log, then go to Plans, Bring yours, and paste it.</p>
+          <button class="btn-secondary" onClick={async () => { try { await navigator.clipboard.writeText(planUrl(payload)); setCopied(true); } catch { setError('Copying was blocked. Copy the address from the browser bar.'); } }}>{copied ? 'Copied' : 'Copy the link'}</button>
+        </section>
+      )}
+      {draft.days.map((d, i) => (
+        <section key={i} class="card list" aria-label={d.name}>
+          <div class="list-row"><div class="kicker">Day {i + 1}</div><div class="name">{d.name}</div></div>
+          {d.exercises.map((e, j) => (
+            <div key={j} class="list-row stack-1">
+              <div class="row-between">
+                <span>{e.group ? <span class="tag tag-left">{e.group}</span> : null}{e.name}</span>
+                <span class="muted small nowrap">{e.steps?.length ? formatSteps(e.steps) : formatTarget(e.sets, e.target)}</span>
+              </div>
+              {e.notes && <div class="muted small">{e.notes}</div>}
+            </div>
+          ))}
+        </section>
+      ))}
+    </main>
+  );
+}
+
+/** "Share plan" on a plan's page: the share sheet on phones, copy to the clipboard elsewhere. */
+export function SharePlanButton({ makeDraft, name }) {
+  const [note, setNote] = useState('');
+  const [link, setLink] = useState('');
+  const share = async () => {
+    setNote('');
+    const url = planUrl(await encodePlan(makeDraft()));
+    const touch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (touch && navigator.share) {
+      try { await navigator.share({ title: `${name} · Lift Log`, text: `My workout plan "${name}" on Lift Log:`, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); setNote('Link copied. Paste it in a message.'); } catch { setLink(url); setNote('Copy this link:'); }
+  };
+  return (
+    <div class="stack-3">
+      <button class="btn-secondary" onClick={share}><Icon name="link" size={16} />Share this plan</button>
+      <p class="muted small" role="status">{note || 'Sends a link with the plan and its notes. The workouts you\'ve logged are never included.'}</p>
+      {link && <input class="text-input" readOnly value={link} aria-label="Plan link" onFocus={(e) => e.currentTarget.select()} />}
+    </div>
+  );
+}

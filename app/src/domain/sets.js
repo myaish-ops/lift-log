@@ -33,17 +33,20 @@ export function isComparable(exposure) {
   return !exposure.lightDay && countedSets(exposure).length > 0;
 }
 
+/** Loads closer than this are the same weight: smaller than any plate, larger than kg ↔ lb rounding. */
+const SAME_LOAD = 0.03;
+
 /**
  * Compares two loads for an exercise kind. Positive when a is better than b.
  * Heavier is better, except for assisted exercises, where less assistance is better.
  */
 export function compareLoad(kind, a, b) {
   const d = (a ?? 0) - (b ?? 0);
-  const diff = Math.abs(d) < 1e-9 ? 0 : d;
+  const diff = Math.abs(d) < SAME_LOAD ? 0 : d;
   return kind === 'assisted' ? -diff : diff;
 }
 
-export const loadKey = (kg) => (Math.round((kg ?? 0) * 100) / 100).toFixed(2);
+export const loadKey = (kg) => (Math.round((kg ?? 0) * 20) / 20).toFixed(2);
 
 /** Formats kilograms without a trailing .0: 60 → '60', 62.5 → '62.5'. */
 export function fmtKg(kg) {

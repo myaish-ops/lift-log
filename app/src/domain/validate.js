@@ -4,6 +4,7 @@
 // "error" messages do not save, so a typo never overwrites a good value.
 
 import { parseNumber } from './parse.js';
+import { toKg } from './units.js';
 
 const LIMITS = {
   loadKg: { max: 500, unusual: 'Over 500 kg — double-check that' },
@@ -17,9 +18,10 @@ const NAMES = { loadKg: 'Weight', reps: 'Reps', durationS: 'Minutes', distanceM:
 /**
  * @param {'loadKg'|'reps'|'durationS'|'distanceM'} field
  * @param {string} text what is in the box
+ * @param {'kg'|'lb'} unit what the weight box is in; the value returned is always kg
  * @returns {{ok: true, value: number|null, warning?: string} | {ok: false, error: string}}
  */
-export function checkField(field, text) {
+export function checkField(field, text, unit = 'kg') {
   const raw = (text ?? '').trim();
   if (raw === '') return { ok: true, value: null };
   const n = parseNumber(raw);
@@ -36,9 +38,9 @@ export function checkField(field, text) {
   if ((field === 'durationS' || field === 'distanceM') && n === 0) {
     return { ok: false, error: `${name} must be more than 0` };
   }
-  const value = field === 'durationS' ? Math.round(n * 60) : n;
+  const value = field === 'durationS' ? Math.round(n * 60) : field === 'loadKg' ? toKg(n, unit) : n;
   const limit = LIMITS[field];
-  if (value > limit.max) return { ok: true, value, warning: limit.unusual };
+  if (value > limit.max) return { ok: true, value, warning: field === 'loadKg' && unit === 'lb' ? 'Over 1,100 lb — double-check that' : limit.unusual };
   return { ok: true, value };
 }
 

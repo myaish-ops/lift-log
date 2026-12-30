@@ -5,8 +5,11 @@ import { startSession, completedSessions, inProgressSession, exposuresFor } from
 import { nextDayPosition, formatTarget } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
-import { weekStartOf, addDays, localDateOf } from '../domain/dates.js';
-import { timeZone, getMeta } from '../data/db.js';
+import { fmtW } from '../domain/units.js';
+import { loadUnits } from '../data/units.js';
+import { historyKey } from '../data/library.js';
+import { weekStartOf, addDays, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
+import { timeZone, getMeta, setMeta } from '../data/db.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
 
@@ -64,6 +67,7 @@ export function Today() {
     <main class="screen">
       <Header />
       <UnsavedPlan draft={draft} />
+      <RecapCard done={done} today={today} />
       {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
       {resume && (
@@ -80,7 +84,7 @@ export function Today() {
           <div class="muted small">{plan.name}</div>
         </div>
         <div class="card-title big">{day.name}</div>
-        <div class="muted body">{day.exercises.length} exercises · {day.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
+        <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {day.exercises.reduce((n, e) => n + e.sets, 0)} sets</div>
         {!resume && (
           <button class="btn-primary" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
@@ -99,7 +103,7 @@ export function Today() {
                 onClick={() => { setPicked(d.position === nextPos ? null : d.position); setPicking(false); }}
               >
                 <span class="choice-name">{d.name}</span>
-                <span class="muted small">{d.exercises.length} exercises{d.position === nextPos ? ' · next in rotation' : ''}</span>
+                <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{d.position === nextPos ? ' · next in rotation' : ''}</span>
               </button>
             ))}
           </div>
@@ -126,6 +130,26 @@ export function Today() {
   );
 }
 
+/** In the first week of a month: last month's recap, until it's opened or closed. */
+function RecapCard({ done, today }) {
+  const seen = useLive(async () => (await getMeta('recapSeen')) ?? '');
+  const month = prevMonth(monthOf(today));
+  const count = done.filter((s) => monthOf(s.localDate) === month).length;
+  if (seen === undefined || seen === month || Number(today.slice(8)) > 7 || count === 0) return null;
+  return (
+    <section class="card card-accent stack-3" aria-label="Monthly recap">
+      <div class="row-between">
+        <div class="stack-1">
+          <div class="name">Your {monthName(month)} recap is ready</div>
+          <div class="muted small">{count} {count === 1 ? 'workout' : 'workouts'}. See how the month went, and share it if you like.</div>
+        </div>
+        <button class="icon-btn" aria-label="Close recap card" onClick={() => setMeta('recapSeen', month)}><Icon name="close" size={16} /></button>
+      </div>
+      <a class="btn-primary" href={href('recap', month)} onClick={() => setMeta('recapSeen', month)}>See my {monthName(month)} <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+    </section>
+  );
+}
+
 /** A new plan left in the editor without saving (read from a photo, say, then closed). */
 async function unsavedPlan() {
   const d = (await getMeta('draft:new'))?.draft;
@@ -146,7 +170,7 @@ function UnsavedPlan({ draft }) {
   );
 }
 
-const GUIDE = ['Add your plan and save it', 'Tap Start workout', 'Enter kg and reps, tick each set, then tap Finish'];
+const GUIDE = ['Add your plan and save it', 'Tap Start workout', 'Enter weight and reps, tick each set, then tap Finish'];
 
 /** Three steps for a new person; gone after the first finished workout. */
 function Guide({ step }) {
@@ -181,12 +205,14 @@ function Header() {
 function ToBeat({ day }) {
   const hints = useLive(async () => {
     const out = [];
+    const units = await loadUnits();
     for (const ex of day.exercises) {
+      const unit = units.of(historyKey(ex));
       const history = (await exposuresFor(ex)).filter(isComparable);
       const last = history.at(-1);
       if (!last) continue;
-      const hint = whatToBeat(last, ex.target, { kind: ex.kind });
-      const lastText = countedSets(last).map((s) => (ex.kind === 'time' ? `${Math.round(s.durationS / 60)} min` : ex.kind === 'distance' ? `${s.distanceM} m` : `${s.loadKg ?? 0} × ${s.reps}`)).join(', ');
+      const hint = whatToBeat(last, ex.target, { kind: ex.kind, unit });
+      const lastText = countedSets(last).map((s) => (ex.kind === 'time' ? `${Math.round(s.durationS / 60)} min` : ex.kind === 'distance' ? `${s.distanceM} m` : `${fmtW(s.loadKg, unit)} × ${s.reps}`)).join(', ');
       out.push({ ex, hint, lastText });
       if (out.length === 3) break;
     }

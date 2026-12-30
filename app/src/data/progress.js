@@ -1,5 +1,6 @@
 // Progress data: every finished workout in the shape the analytics engine reads, the muscles each
 // lift works, and "Same as…" links that let two exercises share one history.
+import { fmtW, fmtWU, toShown } from '../domain/units.js';
 import { db, getMeta, setMeta } from './db.js';
 import { LIBRARY, MUSCLES } from './library.js';
 import { countedSets, summarize, isComparable } from '../domain/sets.js';
@@ -74,7 +75,7 @@ export function musclesFor(key, custom = []) {
 }
 
 /** Sets in a short line: "76.25 kg × 8, 8, 7" when the weight stays the same, else "60 × 10, 65 × 8". */
-export function setsLine(e) {
+export function setsLine(e, unit = 'kg') {
   const sets = countedSets(e);
   const kind = e.kind ?? 'weighted';
   if (sets.length === 0) return '';
@@ -85,9 +86,9 @@ export function setsLine(e) {
     const load = sets[0].loadKg ?? 0;
     const reps = sets.map((x) => x.reps).join(', ');
     if (kind === 'bodyweight' && load === 0) return `${reps} reps`;
-    return `${load} kg × ${reps}`;
+    return `${fmtWU(load, unit)} × ${reps}`;
   }
-  return sets.map((x) => `${x.loadKg ?? 0} × ${x.reps}`).join(', ');
+  return sets.map((x) => `${fmtW(x.loadKg, unit)} × ${x.reps}`).join(', ');
 }
 
 // ---------- workouts ----------
@@ -178,11 +179,11 @@ export function liftsFrom(training, custom = []) {
  * Assisted: least assistance. Time: longest set (minutes). Distance: longest set (metres).
  * @returns {{ metric: string, unit: string, lowerIsBetter: boolean, points: {date, value, sessionId, label}[] }}
  */
-export function trendOf(lift, { metric } = {}) {
+export function trendOf(lift, { metric, unit = 'kg' } = {}) {
   const kind = lift.kind ?? 'weighted';
   const exposures = lift.exposures.filter(isComparable);
   const top = (e) => summarize(e)?.top;
-  const setsText = (e) => setsLine(e);
+  const setsText = (e) => setsLine(e, unit);
   let m = metric;
   if (!m) {
     if (kind === 'time') m = 'duration';
@@ -198,14 +199,14 @@ export function trendOf(lift, { metric } = {}) {
     if (m === 'duration') return s.bestDuration !== null ? (inSeconds ? s.bestDuration : Math.round(s.bestDuration / 6) / 10) : null;
     if (m === 'distance') return s.bestDistance;
     if (m === 'reps') return Math.max(...countedSets(e).map((x) => x.reps));
-    if (m === 'e1rm') return s.bestE1rm;
-    return s.top.loadKg ?? 0;
+    if (m === 'e1rm') return toShown(s.bestE1rm, unit);
+    return toShown(s.top.loadKg ?? 0, unit);
   };
   const points = exposures
     .map((e) => ({ date: e.date, value: value(e), sessionId: e.sessionId, label: setsText(e) }))
     .filter((p) => p.value !== null && Number.isFinite(p.value));
   const meta = {
-    e1rm: ['Estimated max', 'kg'], heaviest: [kind === 'assisted' ? 'Assistance' : 'Heaviest set', 'kg'],
+    e1rm: ['Estimated max', unit], heaviest: [kind === 'assisted' ? 'Assistance' : 'Heaviest set', unit],
     reps: ['Best set', 'reps'], duration: ['Longest set', inSeconds ? 's' : 'min'], distance: ['Longest set', 'm'],
   }[m];
   return { metric: m, unit: meta[1], title: meta[0], lowerIsBetter: kind === 'assisted', points };

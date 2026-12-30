@@ -20,7 +20,7 @@ const hexA = (hex, a) => {
   const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
 };
-const kgText = (n) => (n >= 10000 ? `${Math.round(n / 100) / 10}k` : new Intl.NumberFormat('en-GB').format(Math.round(n)));
+const totalText = (n) => (n >= 10000 ? `${Math.round(n / 100) / 10}k` : new Intl.NumberFormat('en-GB').format(Math.round(n)));
 const shortDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 function roundRect(g, x, y, w, h, r) {
@@ -147,7 +147,7 @@ function footer(g, accent, handle = '') {
 const toBlob = (c) => new Promise((res) => c.toBlob(res, 'image/png'));
 
 /**
- * @param {{ dayName: string, date: string, sets: number, volumeKg: number, minutes: number|null,
+ * @param {{ dayName: string, date: string, sets: number, volume: number, unit?: 'kg'|'lb', minutes: number|null,
  *   lines: {name: string, sets: string, loads?: number[]}[], records: {label: string, value: string, name: string}[],
  *   handle?: string }} w
  */
@@ -167,7 +167,7 @@ export async function drawWorkoutCard(w) {
 
   // The three big numbers.
   y += 210;
-  const stats = [[String(w.sets), '', 'Sets'], [kgText(w.volumeKg), 'kg', 'Volume']];
+  const stats = [[String(w.sets), '', 'Sets'], [totalText(w.volume), w.unit ?? 'kg', 'Volume']];
   if (w.minutes) stats.push([String(w.minutes), 'min', 'Time']);
   const colW = (W - 2 * M) / stats.length;
   stats.forEach(([v, u, l], i) => bigStat(g, M + i * colW, y, v, u, l, stats.length === 3 ? 112 : 132));
@@ -517,6 +517,101 @@ export async function drawLiftCard(l) {
     }
   }
   footer(g, accent, l.handle);
+  return c;
+}
+
+/** A rounded panel with a faint edge. */
+function panel(g, y, h) {
+  roundRect(g, M - 8, y, W - 2 * M + 16, h, 40);
+  g.fillStyle = 'rgba(255,255,255,0.035)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.08)';
+  g.lineWidth = 2;
+  g.stroke();
+}
+
+/**
+ * @param {{ month: string, year: string, soFar?: boolean, workouts: number, volume: number, unit: string, records: number,
+ *   sets: number, time: string, improved: {name: string, change: string, detail: string}|null,
+ *   roles: Record<string, 'primary'|'secondary'>, muscles: {name: string, sets: number}[], handle?: string }} m
+ */
+export async function drawRecapCard(m) {
+  await document.fonts?.ready;
+  const accent = css('--accent', '#7ee2a8');
+  const [c, g] = canvas(accent);
+  brand(g, accent);
+
+  font(g, 34, 700);
+  g.fillStyle = accent;
+  g.fillText(`MONTHLY RECAP  ·  ${m.year}`, M, 290);
+  sizeToFit(g, m.month, W - 2 * M, 128, 90);
+  g.fillStyle = INK;
+  g.fillText(m.month, M, 420);
+  if (m.soFar) { const w = g.measureText(m.month).width; font(g, 44, 700); g.fillStyle = MUTED; g.fillText('so far', M + w + 24, 420); }
+
+  const stats = [[String(m.workouts), '', m.workouts === 1 ? 'Workout' : 'Workouts'], [totalText(m.volume), m.unit, 'Lifted'], [String(m.records), '', m.records === 1 ? 'Record' : 'Records']];
+  // Spread by width, so a long total never touches the next number.
+  const wide = (size) => stats.map(([v, u, l]) => {
+    font(g, size, 800);
+    let w = g.measureText(v).width;
+    if (u) { font(g, 44, 700); w += 12 + g.measureText(u).width; }
+    font(g, 32, 600);
+    return Math.max(w, g.measureText(l.toUpperCase()).width);
+  });
+  let size = 112;
+  while (size > 70 && wide(size).reduce((a, b) => a + b, 0) > W - 2 * M - 120) size -= 4;
+  const ws = wide(size);
+  const gap = Math.min(100, (W - 2 * M - ws.reduce((a, b) => a + b, 0)) / 2);
+  const xs = [M, M + ws[0] + gap, M + ws[0] + ws[1] + 2 * gap];
+  stats.forEach(([v, u, l], i) => bigStat(g, xs[i], 610, v, u, l, size));
+  g.fillStyle = 'rgba(255,255,255,0.08)';
+  for (const x of xs.slice(1)) g.fillRect(x - gap / 2, 510, 2, 170);
+
+  // Most improved lift, or sets and time when nothing went up.
+  const py = 760;
+  panel(g, py, 250);
+  if (m.improved) {
+    font(g, 28, 800);
+    g.fillStyle = GOOD;
+    g.fillText('MOST IMPROVED', M + 32, py + 64);
+    font(g, 72, 800);
+    const cw = g.measureText(m.improved.change).width;
+    g.fillStyle = GOOD;
+    g.fillText(m.improved.change, W - M - 32 - cw, py + 150);
+    const room = W - 2 * M - 100 - cw;
+    sizeToFit(g, m.improved.name, room, 60, 40);
+    g.fillStyle = INK;
+    fit(g, m.improved.name, M + 32, py + 145, room);
+    font(g, 34, 600);
+    g.fillStyle = MUTED;
+    fit(g, m.improved.detail, M + 32, py + 204, W - 2 * M - 64);
+  } else {
+    bigStat(g, M + 32, py + 140, String(m.sets), '', 'Hard sets', 90);
+    bigStat(g, M + 460, py + 140, m.time, '', 'Trained', 90);
+  }
+
+  // Body figure and the most trained muscles.
+  const by = 1050;
+  const bh = 670;
+  panel(g, by, bh);
+  const scale = 2.75;
+  bodyView(g, FRONT, m.roles, accent, M + 14, by + (bh - 210 * scale) / 2, scale);
+  bodyView(g, BACK, m.roles, accent, M + 14 + 100 * scale, by + (bh - 210 * scale) / 2, scale);
+  const lx = M + 14 + 200 * scale + 34;
+  const lw = W - M - 20 - lx;
+  font(g, 26, 800);
+  g.fillStyle = accent;
+  fit(g, 'MOST TRAINED', lx, by + 78, lw);
+  m.muscles.slice(0, 5).forEach((x, i) => {
+    const ty = by + 150 + i * 104;
+    sizeToFit(g, x.name, lw, 42, 30);
+    g.fillStyle = i < 3 ? INK : MUTED;
+    fit(g, x.name, lx, ty, lw);
+    font(g, 28, 600);
+    g.fillStyle = MUTED;
+    g.fillText(`${x.sets} ${x.sets === 1 ? 'set' : 'sets'}`, lx, ty + 38);
+  });
+  footer(g, accent, m.handle);
   return c;
 }
 

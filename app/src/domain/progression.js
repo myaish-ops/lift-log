@@ -1,25 +1,28 @@
 // Session verdicts (progressed / held / dropped) and the "what to beat" hint.
 
-import { summarize, isComparable, compareLoad, countedSets, loadKey, fmtKg } from './sets.js';
+import { summarize, isComparable, compareLoad, countedSets, loadKey } from './sets.js';
+import { fmtWU, stepWeight, toShown } from './units.js';
 import { round1 } from './e1rm.js';
 
 const PROGRESS_E1RM = 0.01; // +1% estimated max counts as progress
 const DROP_E1RM = -0.02; // more than −2% counts as a drop
 
 const pct = (x) => `${x >= 0 ? '+' : '−'}${round1(Math.abs(x) * 100)}%`;
-const e1Reason = (c, p) => `e1RM ~${round1(c).toFixed(1)} vs ~${round1(p).toFixed(1)} kg (${pct(c / p - 1)})`;
+const est = (kg, unit) => (Math.round(toShown(kg, unit) * 10) / 10).toFixed(1);
+const e1Reason = (c, p, unit) => `Est. max ~${est(c, unit)} vs ~${est(p, unit)} ${unit} (${pct(c / p - 1)})`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-function atLoad(kind, kg) {
-  if (kind === 'bodyweight') return kg > 0 ? ` at +${fmtKg(kg)} kg` : '';
-  if (kind === 'assisted') return ` at ${fmtKg(kg)} kg assistance`;
-  return ` at ${fmtKg(kg)} kg`;
+function atLoad(kind, kg, unit) {
+  if (kind === 'bodyweight') return kg > 0 ? ` at +${fmtWU(kg, unit)}` : '';
+  if (kind === 'assisted') return ` at ${fmtWU(kg, unit)} assistance`;
+  return ` at ${fmtWU(kg, unit)}`;
 }
 
-function loadChangeReason(kind, c, p) {
-  const d = Math.abs(c - p);
-  if (kind === 'assisted') return c < p ? `−${fmtKg(d)} kg assistance` : `+${fmtKg(d)} kg assistance`;
-  return c > p ? `+${fmtKg(d)} kg on top set` : `−${fmtKg(d)} kg on top set`;
+function loadChangeReason(kind, c, p, unit) {
+  // The difference between the two shown numbers, so "135 → 140" always reads "+5".
+  const d = `${Math.round(Math.abs(toShown(c, unit) - toShown(p, unit)) * 100) / 100} ${unit}`;
+  if (kind === 'assisted') return c < p ? `−${d} assistance` : `+${d} assistance`;
+  return c > p ? `+${d} on top set` : `−${d} on top set`;
 }
 
 /**
@@ -28,7 +31,7 @@ function loadChangeReason(kind, c, p) {
  * @param {object} curr
  * @returns {{verdict: 'progressed'|'held'|'dropped'|null, reason: string}}
  */
-export function sessionVerdict(prev, curr) {
+export function sessionVerdict(prev, curr, unit = 'kg') {
   if (!curr || !isComparable(curr)) return { verdict: null, reason: 'Not comparable' };
   if (!prev || !isComparable(prev)) return { verdict: null, reason: 'First comparable session' };
 
@@ -39,12 +42,12 @@ export function sessionVerdict(prev, curr) {
   if (kind === 'distance' || kind === 'time') {
     const cm = kind === 'distance' ? c.bestDistance : c.bestDuration;
     const pm = kind === 'distance' ? p.bestDistance : p.bestDuration;
-    const unit = kind === 'distance' ? 'm' : 's';
+    const measure = kind === 'distance' ? 'm' : 's';
     const load = compareLoad(kind, c.top.loadKg, p.top.loadKg);
-    if (cm > pm) return { verdict: 'progressed', reason: `+${cm - pm} ${unit}` };
-    if (cm < pm) return { verdict: 'dropped', reason: `−${pm - cm} ${unit}` };
-    if (load > 0) return { verdict: 'progressed', reason: loadChangeReason('weighted', c.top.loadKg, p.top.loadKg) };
-    if (load < 0) return { verdict: 'dropped', reason: loadChangeReason('weighted', c.top.loadKg, p.top.loadKg) };
+    if (cm > pm) return { verdict: 'progressed', reason: `+${cm - pm} ${measure}` };
+    if (cm < pm) return { verdict: 'dropped', reason: `−${pm - cm} ${measure}` };
+    if (load > 0) return { verdict: 'progressed', reason: loadChangeReason('weighted', c.top.loadKg, p.top.loadKg, unit) };
+    if (load < 0) return { verdict: 'dropped', reason: loadChangeReason('weighted', c.top.loadKg, p.top.loadKg, unit) };
     return { verdict: 'held', reason: 'Same as last time' };
   }
 
@@ -55,7 +58,7 @@ export function sessionVerdict(prev, curr) {
 
   // 1. A better top weight that still reached the bottom of the rep target.
   if (cmp > 0 && (repMin === null || c.top.reps >= repMin)) {
-    return { verdict: 'progressed', reason: loadChangeReason(kind, c.top.loadKg, p.top.loadKg) };
+    return { verdict: 'progressed', reason: loadChangeReason(kind, c.top.loadKg, p.top.loadKg, unit) };
   }
 
   // 2. The same top weight with more total reps at that weight.
@@ -64,28 +67,28 @@ export function sessionVerdict(prev, curr) {
     const key = loadKey(c.top.loadKg);
     repDiff = (c.repsAtLoad.get(key)?.total ?? 0) - (p.repsAtLoad.get(key)?.total ?? 0);
     if (repDiff > 0) {
-      return { verdict: 'progressed', reason: `+${plural(repDiff, 'rep')}${atLoad(kind, c.top.loadKg)}` };
+      return { verdict: 'progressed', reason: `+${plural(repDiff, 'rep')}${atLoad(kind, c.top.loadKg, unit)}` };
     }
   }
 
   // 3. Estimated max up by at least 1%.
   if (hasE1 && e1Change >= PROGRESS_E1RM) {
-    return { verdict: 'progressed', reason: e1Reason(c.bestE1rm, p.bestE1rm) };
+    return { verdict: 'progressed', reason: e1Reason(c.bestE1rm, p.bestE1rm, unit) };
   }
 
   const wentDown = cmp < 0 || (cmp === 0 && repDiff < 0);
   if (wentDown) {
     if (hasE1) {
-      if (e1Change < DROP_E1RM) return { verdict: 'dropped', reason: e1Reason(c.bestE1rm, p.bestE1rm) };
+      if (e1Change < DROP_E1RM) return { verdict: 'dropped', reason: e1Reason(c.bestE1rm, p.bestE1rm, unit) };
     } else {
       const reason = cmp < 0
-        ? loadChangeReason(kind, c.top.loadKg, p.top.loadKg)
-        : `−${plural(-repDiff, 'rep')}${atLoad(kind, c.top.loadKg)}`;
+        ? loadChangeReason(kind, c.top.loadKg, p.top.loadKg, unit)
+        : `−${plural(-repDiff, 'rep')}${atLoad(kind, c.top.loadKg, unit)}`;
       return { verdict: 'dropped', reason };
     }
   }
 
-  if (hasE1) return { verdict: 'held', reason: e1Reason(c.bestE1rm, p.bestE1rm) };
+  if (hasE1) return { verdict: 'held', reason: e1Reason(c.bestE1rm, p.bestE1rm, unit) };
   return { verdict: 'held', reason: 'Same as last time' };
 }
 
@@ -99,13 +102,13 @@ export function previousComparable(exposures, i) {
  * Double-progression hint from the last comparable session and the user's own target.
  * @param {object|null} last
  * @param {object|null} target parseTarget result
- * @param {{kind?: string, stepKg?: number}} [opts]
+ * @param {{kind?: string, unit?: 'kg'|'lb'}} [opts]
  * @returns {null | {text: string, sets: {loadKg:number, reps:number|null}[]}}
  */
 export function whatToBeat(last, target, opts = {}) {
   if (!last || !isComparable(last)) return null;
   const kind = opts.kind ?? last.kind ?? 'weighted';
-  const stepKg = opts.stepKg ?? 2.5;
+  const unit = opts.unit ?? 'kg';
   const sets = countedSets(last);
 
   if (kind === 'distance' || kind === 'time' || !target || target.kind !== 'reps') {
@@ -119,10 +122,10 @@ export function whatToBeat(last, target, opts = {}) {
   const top = summarize(last).top.loadKg;
 
   if (sets.every((s) => s.reps >= max)) {
-    const next = kind === 'assisted' ? Math.max(0, top - stepKg) : top + stepKg;
+    const next = stepWeight(top, unit, kind === 'assisted' ? -1 : 1);
     const text = kind === 'assisted'
-      ? `Try ${fmtKg(next)} kg assistance for ${min}+`
-      : `Try ${fmtKg(next)} kg for ${min}+`;
+      ? `Try ${fmtWU(next, unit)} assistance for ${min}+`
+      : `Try ${fmtWU(next, unit)} for ${min}+`;
     return { text, sets: sets.map(() => ({ loadKg: next, reps: min })) };
   }
 

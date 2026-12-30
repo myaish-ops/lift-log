@@ -138,6 +138,25 @@ with sync_playwright() as p:
         pg.get_by_role('tab', name='Spreadsheet').click(); audit('import-spreadsheet')
         pg.get_by_role('tab', name=re.compile('Photo')).click(); audit('import-ai-signed-out')
         pg.goto(U + '/#/account'); audit('account')
+        # recap, a shared plan, and everything again in pounds
+        pg.goto(U + '/#/progress'); pg.get_by_role('link', name=re.compile('Monthly recap')).click(); audit('recap')
+        pg.goto(U + '/#/plans'); pg.locator('[aria-label="Your plans"] .link-card').first.click()
+        pg.evaluate("() => { navigator.clipboard.writeText = async (t) => { window.__link = t; }; }")
+        pg.get_by_role('button', name='Share this plan').click(); pg.wait_for_function('() => window.__link'); audit('plan-shared')
+        link = pg.evaluate('() => window.__link')
+        pg.goto(link); expect(pg.get_by_role('button', name='Use this plan')).to_be_visible(); audit('shared-preview')
+        pg.goto(link[:-30]); expect(pg.get_by_text("Can't open this plan")).to_be_visible(); audit('shared-broken')
+        pg.goto(U + '/#/plans'); pg.get_by_role('radio', name='Pounds (lb)').click(); audit('settings-lb')
+        pg.goto(U + '/#/progress'); audit('progress-lb')
+        pg.goto(U + '/#/exercise/k%3Abarbell-bench-press'); audit('exercise-lb')
+        pg.goto(U + '/#/today'); audit('today-lb')
+        pg.get_by_role('button', name='Start workout').click(); pg.wait_for_function("() => location.hash.startsWith('#/log/')")
+        lb = pg.locator('section.card.exercise', has=pg.get_by_role('button', name=re.compile("I don't know"))).first
+        if lb.count():
+            lb.get_by_role('button', name=re.compile("I don't know")).click()
+        audit('logger-lb')
+        for warm in pg.get_by_role('button', name='Suggest warm-ups').all()[:1]:
+            warm.click(); audit('logger-warmups')
         ctx.close()
     b.close()
 

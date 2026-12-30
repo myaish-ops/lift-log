@@ -31,7 +31,7 @@ test('plan example: same weight, more reps = progressed', () => {
 test('plan example: lighter but more reps, e1RM +0.6% = held', () => {
   const last = ex('2026-12-01', [ws(60, 10), ws(60, 9), ws(60, 8)]);
   const today = ex('2026-12-08', [ws(57.5, 12), ws(57.5, 11), ws(57.5, 10)]);
-  assert.deepEqual(sessionVerdict(last, today), { verdict: 'held', reason: 'e1RM ~80.5 vs ~80.0 kg (+0.6%)' });
+  assert.deepEqual(sessionVerdict(last, today), { verdict: 'held', reason: 'Est. max ~80.5 vs ~80.0 kg (+0.6%)' });
 });
 
 test('heavier top set within the rep target = progressed; below it, not by weight alone', () => {
@@ -49,7 +49,7 @@ test('a real drop needs the estimated max to fall more than 2%', () => {
   const worse = ex('2026-12-08', [ws(60, 7), ws(60, 6), ws(60, 6)]);
   const v = sessionVerdict(last, worse);
   assert.equal(v.verdict, 'dropped');
-  assert.equal(v.reason, 'e1RM ~74.0 vs ~80.0 kg (−7.5%)');
+  assert.equal(v.reason, 'Est. max ~74.0 vs ~80.0 kg (−7.5%)');
 
   const slightly = ex('2026-12-08', [ws(60, 10), ws(60, 10), ws(60, 9)]);
   // one rep fewer, but best set unchanged → held
@@ -125,20 +125,17 @@ test('estimated max record is flagged as an estimate', () => {
 
 test('what to beat: plan examples', () => {
   const allTop = ex('2026-12-01', [ws(60, 10), ws(60, 10), ws(60, 10)]);
-  const hint = whatToBeat(allTop, T, { stepKg: 2.5 });
+  const hint = whatToBeat(allTop, T);
   assert.equal(hint.text, 'Try 62.5 kg for 8+');
   assert.deepEqual(hint.sets, [{ loadKg: 62.5, reps: 8 }, { loadKg: 62.5, reps: 8 }, { loadKg: 62.5, reps: 8 }]);
 
   const short = ex('2026-12-01', [ws(60, 10), ws(60, 9), ws(60, 8)]);
-  const h2 = whatToBeat(short, T, { stepKg: 2.5 });
+  const h2 = whatToBeat(short, T);
   assert.equal(h2.text, 'Same weight, one more rep on sets 2 and 3');
   assert.deepEqual(h2.sets.map((s) => s.reps), [10, 10, 9]);
 
   const one = ex('2026-12-01', [ws(60, 10), ws(60, 10), ws(60, 9)]);
   assert.equal(whatToBeat(one, T).text, 'Same weight, one more rep on set 3');
-
-  const dumbbell = whatToBeat(allTop, T, { stepKg: 2 });
-  assert.equal(dumbbell.text, 'Try 62 kg for 8+');
 
   assert.equal(whatToBeat(allTop, parseTarget('AMRAP')).text, 'Match or beat last time');
   assert.equal(whatToBeat(allTop, parseTarget('Good reps')).text, 'Match or beat last time');

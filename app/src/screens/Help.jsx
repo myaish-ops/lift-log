@@ -12,15 +12,18 @@ const FAQ = [
   ]],
   ['Logging weights', [
     ['What do I enter for a barbell?', 'The total weight, bar included. A 20 kg bar with 25 kg on each side is 70. The app shows which plates go on each side.'],
-    ['I don\'t know how heavy the bar is. What now?', 'Tap "I don\'t know" when the app asks, and it uses the usual weight: 20 kg for a barbell, 10 for an EZ bar, 25 for a trap bar and 10 for a Smith machine. EZ, trap and Smith bars differ between gyms, so ask the staff if you can. Change it any time in Plans, under Settings. What matters most is using the same number every time.'],
-    ['What do I enter for dumbbells?', 'The weight of one dumbbell, the number written on it. For two 20s, type 20. The column says "kg each" as a reminder.'],
-    ['What about cable machines?', 'The weight where the pin is, plus any small add-on weight. With two handles, enter one side. If the stack is in pounds, multiply by 0.45. Different machines feel different at the same number, so compare like with like.'],
-    ['And bodyweight or assisted exercises?', 'For pull-ups and push-ups, "+kg" is extra weight you add, so leave it empty for just your body. For assisted machines, enter the help the machine gives: less is better.'],
+    ['I don\'t know how heavy the bar is. What now?', 'Tap "I don\'t know" when the app asks, and it uses the usual weight: 20 kg (45 lb) for a barbell, 10 kg for an EZ bar, 25 kg for a trap bar and 10 kg for a Smith machine. EZ, trap and Smith bars differ between gyms, so ask the staff if you can. Change it any time in Plans, under Settings. What matters most is using the same number every time.'],
+    ['What do I enter for dumbbells?', 'The weight of one dumbbell, the number written on it. For two 20s, type 20. The column says "kg each" (or "lb each") as a reminder.'],
+    ['What about cable machines?', 'The weight where the pin is, plus any small add-on weight. With two handles, enter one side. If the stack is in pounds, tap the "kg" above the weight boxes to switch that exercise to lb. Different machines feel different at the same number, so compare like with like.'],
+    ['And bodyweight or assisted exercises?', 'For pull-ups and push-ups, "+kg" (or "+lb") is extra weight you add, so leave it empty for just your body. For assisted machines, enter the help the machine gives: less is better.'],
+    ['Can I use pounds?', 'Yes. For the whole app, pick Pounds in Plans, under Settings. For one exercise only, tap the "kg" above its weight boxes during a workout. Your old workouts are converted for you, and nothing you logged is lost.'],
+    ['My gym doesn\'t have all the plates. What can I do?', 'In Plans, under Settings, untick the plates it doesn\'t have. If a weight can\'t be made, the app shows the closest ones that can.'],
     ['What are the grey numbers?', 'What you did last time, or what your plan suggests. Tap the tick to log them as they are, or type over them.'],
     ['I ticked a set by mistake. How do I fix it?', 'Tap the tick again, change the numbers, then tick it once more. For a finished workout, open it in History and tap Edit sets.'],
   ]],
   ['Sets, supersets and rest', [
     ['What are warm-up and drop sets?', 'A warm-up is a lighter set before your real ones. A drop set is one you do straight after with less weight. Both are saved, but only your working sets count towards records and progress.'],
+    ['What does "Suggest warm-ups" do?', 'It adds a few lighter sets before your first real one, worked out from the weight you\'re about to lift. Change or remove any of them. The button shows once the app knows your weight, and hides when you\'ve ticked a set.'],
     ['How do I add a superset?', 'When you build or edit a plan, give the exercises the same superset letter. In typed plans, join them with +, like "Curl 3x12 + Pushdown 3x12". You rest after the last one.'],
     ['What does AMRAP mean?', '"As many reps as possible": keep going until you can\'t do another good rep, then log how many you did.'],
     ['How long is the rest timer?', '2 minutes after a working set, 1 minute after a warm-up. To change it, write it in the exercise\'s notes in your plan, like "rest 90 s". You can also add 30 seconds or skip it.'],
@@ -29,6 +32,7 @@ const FAQ = [
   ]],
   ['Progress', [
     ['What does volume mean?', 'Weight × reps, added up over your working sets. 3 sets of 8 at 60 kg is 1,440 kg. For dumbbells it uses the weight of one.'],
+    ['What is the monthly recap?', 'Your month in one place: workouts, weight lifted, records, your most improved lift and the muscles you trained most. It shows on Today in the first week of the next month, and any time in Progress. Tap "Share this recap" for a picture.'],
     ['What is an estimated max?', 'A guess at the most you could lift once, worked out from your best set of up to 12 reps. You didn\'t lift it, so treat it as a trend.'],
     ['What are "hard sets" per muscle?', 'Your working sets, shared out to the muscles they train. A set counts fully for the main muscle and half for the ones that help. 10 to 20 a week for each muscle is a common target.'],
     ['It says "Not counted (muscles unknown)". Why?', 'The app didn\'t recognise that exercise\'s name. Open it from Your lifts, tap "Same as…", and pick the lift it really is.'],
@@ -37,6 +41,7 @@ const FAQ = [
   ]],
   ['Plans', [
     ['Can AI read my plan from a photo?', `Yes, once you're signed in. In Plans, tap Bring yours, then "Photo or messy notes". Check what it read, then tap Save plan. You get ${AI_DAILY_LIMIT} reads a day. The photo goes to an AI service (Google Gemini) to be read, and Lift Log doesn't keep it.`],
+    ['How do I share my plan with a friend?', ['Open the plan in Plans and tap "Share this plan".', 'Send the link, on WhatsApp for example.', 'They open it, look it over and tap "Use this plan". They get their own copy, and don\'t need an account.', 'The link holds the plan and its notes, never the workouts you\'ve logged. Anyone with the link can see the plan.']],
     ['Can I do a different day than the one shown?', 'Yes. On Today, tap "Pick another day".'],
     ['Can I swap an exercise just for today?', 'Yes. In the workout, tap the swap button on the exercise. Your plan stays the same.'],
   ]],

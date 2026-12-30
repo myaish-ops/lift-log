@@ -65,3 +65,13 @@ export function monthOf(date) {
   assertDate(date);
   return date.slice(0, 7);
 }
+
+/** "2026-01" → "2025-12" */
+export function prevMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2026-12" → "December" */
+export const monthName = (month) => MONTHS[Number(month.slice(5, 7)) - 1] ?? '';

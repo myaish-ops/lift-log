@@ -5,11 +5,12 @@ import { useLive } from '../lib/useLive.js';
 import { listWeights, saveWeight, removeWeight, parseWeight, WEIGHT_MIN, WEIGHT_MAX } from '../data/bodyWeight.js';
 import { LineChart } from './LineChart.jsx';
 import { Icon } from './Icon.jsx';
+import { fmtW, toShown } from '../domain/units.js';
 
 const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const fmtDay = (d) => dayFmt.format(new Date(`${d}T12:00:00`));
 
-export function BodyWeight({ today }) {
+export function BodyWeight({ today, unit = 'kg' }) {
   const entries = useLive(listWeights, []);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
@@ -21,8 +22,8 @@ export function BodyWeight({ today }) {
 
   const save = async (e) => {
     e.preventDefault();
-    const kg = parseWeight(text);
-    if (kg === null) { setError(`Enter a weight between ${WEIGHT_MIN} and ${WEIGHT_MAX} kg, like 72.5`); return; }
+    const kg = parseWeight(text, unit);
+    if (kg === null) { setError(unit === 'lb' ? `Enter a weight between ${Math.ceil(toShown(WEIGHT_MIN, 'lb'))} and ${Math.floor(toShown(WEIGHT_MAX, 'lb'))} lb, like 160` : `Enter a weight between ${WEIGHT_MIN} and ${WEIGHT_MAX} kg, like 72.5`); return; }
     if (!date || date > today) { setError('Pick today or an earlier day'); return; }
     await saveWeight(date, kg);
     setText(''); setError(''); setAdding(false); setDate(today);
@@ -43,7 +44,7 @@ export function BodyWeight({ today }) {
         )}
         {entries.length === 1 && (
           <div class="stack-1">
-            <div><span class="tile-num">{last.kg}</span><span class="tile-unit"> kg</span></div>
+            <div><span class="tile-num">{fmtW(last.kg, unit)}</span><span class="tile-unit"> {unit}</span></div>
             <div class="muted small">{fmtDay(last.date)} · add another day to see a chart</div>
           </div>
         )}
@@ -51,8 +52,8 @@ export function BodyWeight({ today }) {
           <form class="stack-3" onSubmit={save} noValidate>
             <div class="bw-form">
               <label class="field">
-                <span class="field-label">Weight (kg)</span>
-                <input class="text-input" inputMode="decimal" autocomplete="off" value={text} placeholder={last ? String(last.kg) : 'e.g. 72.5'} aria-invalid={!!error} onInput={(e) => { setText(e.currentTarget.value); setError(''); }} />
+                <span class="field-label">Weight ({unit})</span>
+                <input class="text-input" inputMode="decimal" autocomplete="off" value={text} placeholder={last ? fmtW(last.kg, unit) : unit === 'lb' ? 'e.g. 160' : 'e.g. 72.5'} aria-invalid={!!error} onInput={(e) => { setText(e.currentTarget.value); setError(''); }} />
               </label>
               <label class="field">
                 <span class="field-label">Day</span>
@@ -67,7 +68,7 @@ export function BodyWeight({ today }) {
             </div>
           </form>
         )}
-        {entries.length > 1 && <LineChart key={entries.map((e) => e.date + e.kg).join()} points={entries.map((e) => ({ date: e.date, value: e.kg }))} unit="kg" title="Body weight" />}
+        {entries.length > 1 && <LineChart key={entries.map((e) => e.date + e.kg).join() + unit} points={entries.map((e) => ({ date: e.date, value: toShown(e.kg, unit) }))} unit={unit} title="Body weight" />}
         {entries.length > 0 && !adding && (
           <button class="btn-small" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Edit entries'}</button>
         )}
@@ -75,7 +76,7 @@ export function BodyWeight({ today }) {
           <ul class="issues">
             {[...entries].reverse().slice(0, 30).map((e) => (
               <li key={e.date} class="row-between">
-                <span>{fmtDay(e.date)} · {e.kg} kg</span>
+                <span>{fmtDay(e.date)} · {fmtW(e.kg, unit)} {unit}</span>
                 <button class="btn-small" aria-label={`Remove ${fmtDay(e.date)}`} onClick={() => removeWeight(e.date)}>Remove</button>
               </li>
             ))}

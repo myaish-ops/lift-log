@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
-import { db, getMeta, setMeta, barWeights } from '../data/db.js';
+import { db, getMeta, setMeta, barWeights, gymPlates } from '../data/db.js';
 import { BarAsk } from '../ui/BarWeight.jsx';
 import {
-  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, finishSession, discardSession, swapExercise,
+  loadSession, exposuresFor, addSet, updateSet, removeSet, completeSet, uncompleteSet, addWarmups, finishSession, discardSession, swapExercise,
 } from '../data/sessions.js';
 import { formatSteps, stepHint } from '../domain/pyramid.js';
 import { ExercisePicker } from '../ui/ExercisePicker.jsx';
 import { formatTarget, restFromNotes, beatsLastTime } from '../domain/workout.js';
 import { whatToBeat } from '../domain/progression.js';
-import { isComparable, countedSets, fmtKg } from '../domain/sets.js';
+import { isComparable, countedSets } from '../domain/sets.js';
 import { checkField, missingMessage } from '../domain/validate.js';
 import { Icon } from '../ui/Icon.jsx';
 import { go, href } from '../router.js';
-import { platesFor, barTypeOf, BARS } from '../domain/plates.js';
+import { platesFor, barTypeOf, barShown, barChoices, platesOwned } from '../domain/plates.js';
+import { warmupSets } from '../domain/warmup.js';
+import { fmtW, toShown, toKg } from '../domain/units.js';
+import { useUnits, setExerciseUnit } from '../data/units.js';
 import { liftFor } from '../data/progress.js';
 import { useWakeLock } from '../lib/wakeLock.js';
 
@@ -34,9 +37,11 @@ export function Logger({ id }) {
   const [confirmEmpty, setConfirmEmpty] = useState(false);
   const keepAwake = useLive(async () => (await getMeta('keepAwake')) ?? true, []);
   const bars = useLive(barWeights, []);
+  const plates = useLive(gymPlates, []);
+  const units = useUnits();
   useWakeLock(keepAwake === true && session?.status === 'in_progress');
 
-  if (session === undefined || lastTimes === undefined) return <main class="screen" aria-busy="true" />;
+  if (session === undefined || lastTimes === undefined || units === undefined || plates === undefined) return <main class="screen" aria-busy="true" />;
   if (session === null) {
     return (
       <main class="screen">
@@ -95,11 +100,11 @@ export function Logger({ id }) {
         <section key={block.key} class="superset" aria-label={`Superset ${block.group}`}>
           <div class="kicker row-gap superset-label"><Icon name="link" size={13} strokeWidth={2.2} />Superset {block.group} · rest after the last one</div>
           {block.items.map((ex, i) => (
-            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} bars={bars ?? {}} askBar={askFor.has(ex.id)} />
+            <ExerciseCard key={ex.id} ex={ex} last={lastTimes[ex.id]} noRest={i < block.items.length - 1} unit={units.of(ex.historyKey)} gym={plates} bars={bars ?? {}} askBar={askFor.has(ex.id)} />
           ))}
         </section>
       ) : (
-        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} bars={bars ?? {}} askBar={askFor.has(block.items[0].id)} />
+        <ExerciseCard key={block.key} ex={block.items[0]} last={lastTimes[block.items[0].id]} unit={units.of(block.items[0].historyKey)} gym={plates} bars={bars ?? {}} askBar={askFor.has(block.items[0].id)} />
       )))}
 
       {!editingPast && (
@@ -226,13 +231,14 @@ function RestTimer() {
 /** The kind of bar this exercise loads, or null. */
 const barTypeFor = (ex) => (ex.kind === 'weighted' && ex.libKey ? barTypeOf(liftFor(`k:${ex.libKey}`)) : null);
 
-function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
+function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = false }) {
   const [changingBar, setChangingBar] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [swapping, setSwapping] = useState(false);
   const lastWorking = last ? countedSets(last) : [];
   const steps = ex.steps?.length ? ex.steps : null;
-  const hint = last && !steps ? whatToBeat(last, ex.target, { kind: ex.kind }) : null;
+  const hint = last && !steps ? whatToBeat(last, ex.target, { kind: ex.kind, unit }) : null;
+  const other = unit === 'lb' ? 'kg' : 'lb';
   let n = 0;
   const rows = ex.sets.map((s) => {
     if (s.kind === 'working') n += 1;
@@ -249,10 +255,17 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
     plateKg = open ? open.set.loadKg ?? lastWorking[open.workingIndex]?.loadKg ?? null : null;
     if (plateKg === null) plateKg = [...ex.sets].reverse().find((x) => x.completed && x.loadKg)?.loadKg ?? null;
   }
-  const bar = barType ? bars[barType] ?? BARS[barType].standard : 0;
+  const bar = barType ? (bars[barType] === undefined ? barChoices(barType, unit).standard : barShown(bars[barType], unit)) : 0;
+  const owned = platesOwned(gym[unit], unit);
   // Dumbbells are logged as the weight of one dumbbell.
   const each = ex.kind === 'weighted' && (lift?.equipment === 'dumbbell' || (!lift && /\b(dumb+ell|db)\b/i.test(ex.name)));
-  const plates = plateKg ? platesFor(plateKg, bar) : null;
+  const plateW = plateKg ? toShown(plateKg, unit) : null;
+  const plates = plateW ? platesFor(plateW, bar, owned) : null;
+  // Warm-ups on request: from the first working weight (typed, last time's, or the plan's).
+  const canWarm = ex.kind === 'weighted' && !anyDone && !ex.sets.some((s) => s.kind === 'warmup');
+  const firstWork = rows.find((r) => r.set.kind === 'working');
+  const workKg = firstWork ? firstWork.set.loadKg ?? lastWorking[0]?.loadKg ?? ex.stepLoads?.[0] ?? null : null;
+  const warm = canWarm && workKg ? warmupSets(toShown(workKg, unit), { unit, bar: barType ? bar : null, plates: owned }) : [];
 
   const repeatLast = async () => {
     const working = ex.sets.filter((s) => s.kind === 'working');
@@ -270,19 +283,20 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
           <h2 class="h2">{ex.name}</h2>
           <div class="muted small">
             {steps ? `Pyramid ${formatSteps(steps)}` : formatTarget(ex.targetSets, ex.target)}
-            {lastWorking.length > 0 ? ` · last ${lastText(ex.kind, lastWorking)}` : ''}
+            {lastWorking.length > 0 ? ` · last ${lastText(ex.kind, lastWorking, unit)}` : ''}
           </div>
           {ex.swappedFrom && <div class="muted small">Swapped from {ex.swappedFrom}</div>}
           {plates && (
             <div class="plates" aria-live="polite">
-              {plates.underBar ? <span class="muted small">{fmtKg(plateKg)} kg is under the {fmtKg(bar)} kg bar. Enter the total, bar included.</span> : (
+              {plates.underBar ? <span class="muted small">{plateW} {unit} is under the {bar} {unit} bar. Enter the total, bar included.</span> : (
                 <>
                   <span class="plate-stack" aria-hidden="true">
-                    {plates.perSide.map((p, i) => <i key={i} class={`plate p${String(p).replace('.', '_')}`} />)}
+                    {plates.perSide.map((p, i) => <i key={i} class={`plate ${unit === 'lb' ? 'lb' : 'p'}${String(p).replace('.', '_')}`} />)}
                   </span>
                   <span class="small">
-                    {plates.perSide.length ? <>Each side: <strong>{plates.perSide.map(fmtKg).join(' + ')}</strong></> : 'Just the bar'}
-                    <span class="muted"> · {fmtKg(plateKg)} kg {bar ? `on ${/^(8|11|18)(\D|$)/.test(fmtKg(bar)) ? 'an' : 'a'} ${fmtKg(bar)} kg bar` : 'of plates, bar not counted'}{plates.shortBy ? ` (${fmtKg(plates.shortBy)} kg short)` : ''}</span>
+                    {plates.perSide.length ? <>Each side: <strong>{plates.perSide.join(' + ')}</strong></> : 'Just the bar'}
+                    <span class="muted"> · {plates.shortBy ? plates.below : plateW} {unit} {bar ? `on ${/^(8|11|18)(\D|$)/.test(String(bar)) ? 'an' : 'a'} ${bar} ${unit} bar` : 'of plates, bar not counted'}</span>
+                    {plates.shortBy > 0 && <span class="nearest">Your plates can't make {plateW}. Closest: {plates.below}{plates.above ? ` or ${plates.above}` : ''} {unit}.</span>}
                   </span>
                 </>
               )}
@@ -302,7 +316,7 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
       </div>
       {showNotes && <p class="notes">{ex.notes}</p>}
       {askBar || changingBar
-        ? <BarAsk type={barType} current={bars[barType]} onDone={() => setChangingBar(false)} />
+        ? <BarAsk type={barType} unit={unit} current={bars[barType]} onDone={() => setChangingBar(false)} />
         : plates && <button type="button" class="text-link small bar-change" onClick={() => setChangingBar(true)}>Change bar weight</button>}
       {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
       {steps && last && <div class="chip chip-good"><Icon name="target" size={14} />Each set: one more rep, or more weight once you hit the top</div>}
@@ -315,11 +329,21 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
         />
       )}
 
-      <div class={`set-grid head kind-${ex.kind}`} aria-hidden="true">
-        <div>Set</div>
-        <div>{each ? 'kg each' : unitLabels(ex.kind)[0]}</div>
-        <div>{unitLabels(ex.kind)[1]}</div>
-        <div>Done</div>
+      {warm.length > 0 && (
+        <button type="button" class="btn-small warm-btn" onClick={() => addWarmups(ex, warm.map((w) => ({ loadKg: toKg(w.load, unit), reps: w.reps })))}>
+          <Icon name="flame" size={14} />Suggest warm-ups <span class="muted">{warm.map((w) => w.load).join(', ')} {unit}</span>
+        </button>
+      )}
+
+      <div class={`set-grid head kind-${ex.kind}`}>
+        <div aria-hidden="true">Set</div>
+        <div>
+          <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch ${ex.name} to ${other}`} onClick={() => setExerciseUnit(ex.historyKey, other)}>
+            {unitLabels(ex.kind, unit, each)[0]}<Icon name="swap" size={12} strokeWidth={2.4} />
+          </button>
+        </div>
+        <div aria-hidden="true">{unitLabels(ex.kind, unit)[1]}</div>
+        <div aria-hidden="true">Done</div>
       </div>
       {rows.map(({ set, label, workingIndex }) => (
         <SetRow
@@ -333,6 +357,7 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
           rest={set.kind === 'warmup' ? (noRest ? 0 : 60) : rest}
           canRemove={!set.completed}
           each={each}
+          unit={unit}
         />
       ))}
 
@@ -346,18 +371,18 @@ function ExerciseCard({ ex, last, noRest = false, bars, askBar = false }) {
   );
 }
 
-function unitLabels(kind) {
-  if (kind === 'time') return ['kg', 'min'];
-  if (kind === 'distance') return ['kg', 'm'];
-  if (kind === 'bodyweight') return ['+kg', 'Reps'];
-  if (kind === 'assisted') return ['Assist kg', 'Reps'];
-  return ['kg', 'Reps'];
+function unitLabels(kind, unit, each = false) {
+  if (kind === 'time') return [unit, 'min'];
+  if (kind === 'distance') return [unit, 'm'];
+  if (kind === 'bodyweight') return [`+${unit}`, 'Reps'];
+  if (kind === 'assisted') return [`Assist ${unit}`, 'Reps'];
+  return [each ? `${unit} each` : unit, 'Reps'];
 }
 
-function lastText(kind, sets) {
+function lastText(kind, sets, unit) {
   if (kind === 'time') return sets.map((s) => `${Math.round((s.durationS ?? 0) / 60)} min`).join(', ');
   if (kind === 'distance') return sets.map((s) => `${s.distanceM} m`).join(', ');
-  return sets.map((s) => `${fmtKg(s.loadKg ?? 0)} × ${s.reps}`).join(', ');
+  return sets.map((s) => `${fmtW(s.loadKg, unit)} × ${s.reps}`).join(', ');
 }
 
 // ---------- one set ----------
@@ -368,30 +393,34 @@ function fieldsFor(kind) {
   return ['loadKg', 'reps'];
 }
 
-const toText = (field, v) => (v === null || v === undefined ? '' : field === 'durationS' ? String(Math.round((v / 60) * 100) / 100) : String(v));
+const toText = (field, v, unit) => (v === null || v === undefined ? '' : field === 'loadKg' ? fmtW(v, unit) : field === 'durationS' ? String(Math.round((v / 60) * 100) / 100) : String(v));
 
-function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, each = false }) {
+function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, each = false, unit }) {
   const [a, b] = fieldsFor(kind);
-  const [ta, setTa] = useState(toText(a, set[a]));
+  const [ta, setTa] = useState(toText(a, set[a], unit));
   const [tb, setTb] = useState(toText(b, set[b]));
   // One light message per field (error or warning) and one for the tick.
   const [msg, setMsg] = useState({ [a]: null, [b]: null, tick: null });
 
   // Each field follows its own saved value, so saving one never wipes what's being typed in the other.
-  useEffect(() => { setTa(toText(a, set[a])); }, [set[a]]);
+  useEffect(() => { setTa(toText(a, set[a], unit)); }, [set[a], unit]);
   useEffect(() => { setTb(toText(b, set[b])); }, [set[b]]);
 
   const note = (key, m) => setMsg((prev) => (prev[key] === m ? prev : { ...prev, [key]: m }));
 
+  // A box showing the saved weight keeps that exact weight: 60 kg seen as 132.3 lb stays 60 kg.
+  const read = (field, text) => (field === 'loadKg' && set[field] !== null && text.trim() === toText(field, set[field], unit)
+    ? { ok: true, value: set[field] } : checkField(field, text, unit));
+
   const typing = (field, text, setText) => {
     setText(text);
     // Clear a message as soon as the box is fixed; never nag mid-typing.
-    if (msg[field]?.level === 'error' && checkField(field, text).ok) note(field, null);
+    if (msg[field]?.level === 'error' && read(field, text).ok) note(field, null);
     if (msg.tick) note('tick', null);
   };
 
   const save = async (field, text) => {
-    const r = checkField(field, text);
+    const r = read(field, text);
     if (!r.ok) { note(field, { level: 'error', text: r.error }); return; }
     note(field, r.warning ? { level: 'warn', text: r.warning } : null);
     if (r.value !== set[field]) await updateSet(set.id, { [field]: r.value });
@@ -400,8 +429,8 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
   const tick = async () => {
     unlockAudio();
     if (set.completed) { await uncompleteSet(set.id); return; }
-    const ra = checkField(a, ta);
-    const rb = checkField(b, tb);
+    const ra = read(a, ta);
+    const rb = read(b, tb);
     if (!ra.ok || !rb.ok) {
       if (!ra.ok) note(a, { level: 'error', text: ra.error });
       if (!rb.ok) note(b, { level: 'error', text: rb.error });
@@ -422,13 +451,14 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
   const shown = [msg[a], msg[b], msg.tick ? { level: 'error', text: msg.tick } : null].find(Boolean);
   const beat = set.completed && set.kind === 'working' && beatsLastTime(kind, set, last);
   const ph = (field) => {
-    if (last) return toText(field, last[field]);
+    if (last) return toText(field, last[field], unit);
     if (step && field === 'reps') return String(step.min);
-    if (suggestedKg !== null && suggestedKg !== undefined && field === 'loadKg') return toText(field, suggestedKg);
+    if (suggestedKg !== null && suggestedKg !== undefined && field === 'loadKg') return toText(field, suggestedKg, unit);
     return '';
   };
-  const aim = step && set.kind === 'working' && !set.completed ? stepHint(step, last, { kind }) : null;
-  const names = { loadKg: each ? 'weight in kilograms, each dumbbell' : 'weight in kilograms', reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
+  const aim = step && set.kind === 'working' && !set.completed ? stepHint(step, last, { kind, unit }) : null;
+  const weightName = unit === 'lb' ? 'weight in pounds' : 'weight in kilograms';
+  const names = { loadKg: each ? `${weightName}, each dumbbell` : weightName, reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
 
   return (
     <div class={`set-grid${set.completed ? ' done' : ''}${set.kind !== 'working' ? ' extra' : ''}`}>
@@ -478,7 +508,7 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
       </button>
       {shown
         ? <div class={`set-msg ${shown.level}`} role="status">{shown.text}</div>
-        : aim && <div class="set-msg aim">Aim {fmtKg(aim.loadKg)} kg × {aim.reps}{aim.up ? ' (heavier)' : ''}</div>}
+        : aim && <div class="set-msg aim">Aim {fmtW(aim.loadKg, unit)} {unit} × {aim.reps}{aim.up ? ' (heavier)' : ''}</div>}
     </div>
   );
 }

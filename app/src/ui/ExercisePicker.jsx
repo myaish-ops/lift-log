@@ -7,8 +7,8 @@ import { Icon } from './Icon.jsx';
 
 const KINDS = [
   ['weighted', 'Weight × reps'],
-  ['bodyweight', 'Bodyweight reps (+ extra kg)'],
-  ['assisted', 'Assisted reps (assist kg)'],
+  ['bodyweight', 'Bodyweight reps (+ extra weight)'],
+  ['assisted', 'Assisted reps (assist weight)'],
   ['time', 'Time'],
   ['distance', 'Distance'],
 ];

@@ -1,4 +1,5 @@
 // Small pure helpers the logger needs. No database, no UI.
+import { compareLoad } from './sets.js';
 
 /** A stable key for an exercise name until the exercise library arrives (Stage 3). */
 export function exerciseKey(name) {
@@ -75,9 +76,7 @@ export function beatsLastTime(kind, set, last) {
   if (!set || !last) return false;
   if (kind === 'distance') return (set.distanceM ?? 0) > (last.distanceM ?? 0);
   if (kind === 'time') return (set.durationS ?? 0) > (last.durationS ?? 0);
-  const load = set.loadKg ?? 0;
-  const lastLoad = last.loadKg ?? 0;
-  const better = kind === 'assisted' ? load < lastLoad : load > lastLoad;
-  if (better && (set.reps ?? 0) >= 1) return true;
-  return load === lastLoad && (set.reps ?? 0) > (last.reps ?? 0);
+  const cmp = compareLoad(kind, set.loadKg, last.loadKg);
+  if (cmp > 0 && (set.reps ?? 0) >= 1) return true;
+  return cmp === 0 && (set.reps ?? 0) > (last.reps ?? 0);
 }

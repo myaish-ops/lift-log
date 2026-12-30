@@ -1,15 +1,16 @@
 // Body weight, one entry per day, kept with the synced settings (see WEIGHT_PREFIX in syncCore.js).
 import { db, setMeta } from './db.js';
 import { WEIGHT_PREFIX } from './syncCore.js';
+import { toKg } from '../domain/units.js';
 
 export const WEIGHT_MIN = 20;
 export const WEIGHT_MAX = 400;
 
-/** "72,4" or "72.4" → 72.4; anything else, or an unlikely weight, → null. */
-export function parseWeight(text) {
+/** "72,4" or "72.4" typed in `unit` → kg (one decimal as typed); anything else, or an unlikely weight, → null. */
+export function parseWeight(text, unit = 'kg') {
   const t = String(text ?? '').trim().replace(',', '.');
   if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null;
-  const n = Math.round(Number(t) * 10) / 10;
+  const n = toKg(Math.round(Number(t) * 10) / 10, unit);
   return n >= WEIGHT_MIN && n <= WEIGHT_MAX ? n : null;
 }
 

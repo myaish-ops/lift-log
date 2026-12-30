@@ -2,7 +2,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights } from '../data/db.js';
+import { SharePlanButton } from './SharedPlan.jsx';
+import { payloadIn } from '../lib/planLink.js';
 import { BarSettings } from '../ui/BarWeight.jsx';
+import { UnitSetting, PlateSettings } from '../ui/UnitSettings.jsx';
+import { useUnits } from '../data/units.js';
 import {
   listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf,
   listCustomExercises,
@@ -43,7 +47,8 @@ export function Plans() {
   const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
   const accent = useLive(async () => (await getMeta('accent')) ?? 'green');
   const bars = useLive(barWeights);
-  if (plans === undefined || weekStart === undefined || accent === undefined || bars === undefined) return <main class="screen" aria-busy="true" />;
+  const units = useUnits();
+  if (plans === undefined || weekStart === undefined || accent === undefined || bars === undefined || units === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
     <main class="screen">
@@ -67,7 +72,7 @@ export function Plans() {
               <div class="row-between">
                 <div class="stack-1">
                   <div class="card-title">{p.name}</div>
-                  <div class="muted small">{p.dayCount} days · version {p.versionNo} · changed {shortDate.format(new Date(p.updatedAt))}</div>
+                  <div class="muted small">{p.dayCount} {p.dayCount === 1 ? 'day' : 'days'} · version {p.versionNo} · changed {shortDate.format(new Date(p.updatedAt))}</div>
                 </div>
                 {p.active ? <span class="tag">Active</span> : <Icon name="arrowRight" size={18} />}
               </div>
@@ -126,7 +131,9 @@ export function Plans() {
             ))}
           </div>
         </div>
-        <BarSettings weights={bars} />
+        <UnitSetting unit={units.app} />
+        <BarSettings weights={bars} unit={units.app} />
+        <PlateSettings app={units.app} />
         <WorkoutAids />
         <ShareName />
         <AppVersion />
@@ -265,6 +272,8 @@ export function PlanView({ id }) {
         </section>
       ))}
 
+      <SharePlanButton name={plan.name} makeDraft={() => planToDraft(plan)} />
+
       <section class="card stack-2">
         <h2 class="h2">Versions</h2>
         <p class="muted small">Each save keeps the old version, so past workouts always show what you planned then.</p>
@@ -292,7 +301,7 @@ export function PlanView({ id }) {
 }
 
 function sourceLabel(s) {
-  return { example: 'Example', editor: 'Edited here', text: 'From text', spreadsheet: 'From a spreadsheet', ai: 'Read by AI' }[s] ?? 'Saved';
+  return { example: 'Example', editor: 'Edited here', text: 'From text', spreadsheet: 'From a spreadsheet', ai: 'Read by AI', shared: 'Shared with you' }[s] ?? 'Saved';
 }
 
 // ---------- build or edit ----------
@@ -636,6 +645,9 @@ export function ImportPlan() {
   const readText = async () => {
     setError('');
     if (!text.trim()) { setError('Type or paste your plan first'); return; }
+    // A shared plan's link pasted here opens that plan.
+    const shared = payloadIn(text);
+    if (shared) { go('shared', shared); return; }
     const custom = await listCustomExercises();
     const { draft, issues } = draftFromText(text, custom);
     await openInEditor(draft, issues, 'text', '', text);
@@ -682,7 +694,7 @@ export function ImportPlan() {
 
       {mode === 'text' && (
         <section class="card stack-3">
-          <p class="muted body">One exercise per line, with its sets and reps. Put each day's name on its own line.</p>
+          <p class="muted body">One exercise per line, with its sets and reps. Put each day's name on its own line. Got a shared plan link? Paste it here.</p>
           <pre class="example">{'Monday – Upper\nIncline DB press 3x8-10 rest 2 min\nPull-ups 3 x AMRAP\nSquat 10,8,8,6\nCurl 3x12 + Pushdown 3x12\n\nDay 2:\nLeg press 4 sets of 10\nSuperset:\nLeg curl 3x12\nCalf raise 3x15'}</pre>
           <p class="muted small"><strong>Supersets</strong> (done back to back, rest after the last one): join them with “+” on one line, or write “Superset:” and list them underneath, then leave a blank line. Pyramids: reps per set with commas, like 10,8,8,6.</p>
           <label class="field">

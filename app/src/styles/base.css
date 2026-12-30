@@ -546,7 +546,14 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 .plate.p10 { height: 22px; background: #4caf6e; }
 .plate.p5 { height: 17px; width: 5px; background: #d9dcda; }
 .plate.p2_5 { height: 14px; width: 4px; background: #9aa39e; }
-.plate.p1_25 { height: 11px; width: 4px; background: #6f7873; }
+.plate.p1_25, .plate.p0_5, .plate.lb1_25 { height: 11px; width: 4px; background: #6f7873; }
+.plate.lb45 { height: 30px; background: #3f7fe0; }
+.plate.lb35 { height: 27px; background: #e6c14a; }
+.plate.lb25 { height: 24px; background: #4caf6e; }
+.plate.lb10 { height: 19px; background: #d9dcda; }
+.plate.lb5 { height: 16px; width: 5px; background: #b9c0bb; }
+.plate.lb2_5 { height: 13px; width: 4px; background: #9aa39e; }
+.nearest { display: block; margin-top: 2px; color: var(--text); }
 .field-error { color: var(--drop); font-size: 13px; margin: 0; }
 
 /* History: month headings and the exercise filter */
@@ -647,3 +654,23 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .bar-change { justify-self: start; align-self: flex-start; background: none; border: 0; padding: 0; color: var(--text-muted); font-family: inherit; cursor: pointer; }
 .bar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
 .bar-grid .text-input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* The unit above the weight boxes: tap to switch this exercise between kg and lb. */
+.unit-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-height: 40px; margin: -12px 0;
+  background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; text-transform: none; color: inherit; cursor: pointer;
+}
+.unit-btn svg { flex: none; opacity: 0.8; }
+.unit-pick { flex: none; width: 132px; }
+.bar-chip.off { color: var(--text-hint); border-style: dashed; text-decoration: line-through; }
+.warm-btn { min-height: 40px; justify-self: start; align-self: flex-start; max-width: 100%; }
+.warm-btn .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+
+/* Monthly recap */
+.recap-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.recap-improved .tile-num { color: var(--good); }
+.recap-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.switches > legend { margin-bottom: 6px; }
+.switches > .field-hint { margin-top: 6px; }
+.mini-x { width: 40px; height: 40px; margin: -14px 0 -10px -2px; padding: 8px 0 0; justify-content: flex-start; align-items: center; }
+.mini-x svg { width: 14px; height: 14px; }

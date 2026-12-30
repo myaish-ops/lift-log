@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.get_by_label('Show notes').first.click(); shot('logger-notes')
     c = pg.locator('section.exercise').first
     c.get_by_label('Set 1 weight in kilograms').fill('20'); c.get_by_label('Set 1 reps').fill('10'); c.get_by_label('Mark set 1 done').click()
-    c.get_by_role('button', name='Warm-up').click(); c.get_by_role('button', name='Drop set').click(); shot('logger-sets')
+    c.get_by_role('button', name='Warm-up', exact=True).click(); c.get_by_role('button', name='Drop set').click(); shot('logger-sets')
     # untick and retick
     c.get_by_label('Set 1 done. Tap to undo').click(); c.get_by_label('Mark set 1 done').click()
     pg.get_by_role('button', name='Finish').click(); shot('summary')

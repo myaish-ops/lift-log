@@ -26,10 +26,10 @@ export function setLevel(n) {
 /**
  * @param {{ mode: 'sets'|'roles', values: Record<string, number>|Record<string,'primary'|'secondary'>, label: string }} props
  */
-export function BodyMap({ mode, values, label }) {
+export function BodyMap({ mode, values, label, names = ['Main', 'Helps'] }) {
   const [picked, setPicked] = useState(null);
   const level = (m) => (mode === 'sets' ? setLevel(values[m] ?? 0) : values[m] === 'primary' ? 4 : values[m] === 'secondary' ? 2 : 0);
-  const text = (m) => (mode === 'sets' ? `${MUSCLES[m]}: ${values[m] ?? 0} sets` : `${MUSCLES[m]}: ${values[m] === 'primary' ? 'main muscle' : values[m] === 'secondary' ? 'helps' : 'not worked'}`);
+  const text = (m) => (mode === 'sets' ? `${MUSCLES[m]}: ${values[m] ?? 0} sets` : `${MUSCLES[m]}: ${values[m] === 'primary' ? names[0] === 'Main' ? 'main muscle' : names[0].toLowerCase() : values[m] === 'secondary' ? names[1].toLowerCase() : 'not worked'}`);
   const view = (name, map) => (
     <svg viewBox="0 0 100 210" class="body-view" aria-hidden="true">
       <g class="body-base">{BASE.map((s, i) => <Shape key={i} s={s} />)}</g>
@@ -52,7 +52,7 @@ export function BodyMap({ mode, values, label }) {
       <figcaption class="body-legend" aria-hidden="true">
         {picked ? <span class="body-picked">{text(picked)}</span> : mode === 'sets'
           ? SET_STEPS.map(([n, l], i) => <span key={n} class="legend-item"><i class={`muscle-key lv${i}`} />{l}</span>)
-          : [[4, 'Main'], [2, 'Helps']].map(([lv, l]) => <span key={l} class="legend-item"><i class={`muscle-key lv${lv}`} />{l}</span>)}
+          : [[4, names[0]], [2, names[1]]].map(([lv, l]) => <span key={l} class="legend-item"><i class={`muscle-key lv${lv}`} />{l}</span>)}
       </figcaption>
     </figure>
   );
