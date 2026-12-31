@@ -1,9 +1,10 @@
 // The Supabase client, loaded only when a cloud feature is used, so the logger stays small and offline-first.
+import { DEMO } from '../lib/demo.js';
 import { SUPABASE_URL, SUPABASE_KEY, GOOGLE_SIGNIN_ENABLED } from '../config.js';
 
 let clientPromise = null;
 
-export const cloudReady = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
+export const cloudReady = () => !DEMO && Boolean(SUPABASE_URL && SUPABASE_KEY);
 
 export function cloud() {
   if (!cloudReady()) return Promise.reject(new Error('The cloud side is not set up yet.'));

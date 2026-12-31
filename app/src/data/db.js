@@ -4,8 +4,9 @@ import Dexie from 'dexie';
 import { matchExercise, historyKey, LIBRARY_VERSION } from './library.js';
 import { setPlan } from '../domain/pyramid.js';
 import { BARS } from '../domain/plates.js';
+import { DB_NAME } from '../lib/demo.js';
 
-export const db = new Dexie('liftlog');
+export const db = new Dexie(DB_NAME);
 
 db.version(1).stores({
   plans: 'id',

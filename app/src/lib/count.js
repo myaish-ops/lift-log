@@ -1,6 +1,7 @@
 // Counts how often the app and shared links are used. Totals only: the phone remembers what it has
 // already counted, and what's sent is one word ("open", "link_open"…), with no name, account or ID.
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { DEMO } from './demo.js';
 import { getMeta, setMeta } from '../data/db.js';
 
 const SITES = { 'lift-log-v2.netlify.app': 'main', 'v2--lift-log-v2.netlify.app': 'test' };
@@ -8,7 +9,7 @@ const optedOut = () => navigator.globalPrivacyControl === true || navigator.doNo
 
 async function send(event) {
   const site = SITES[window.location.hostname];
-  if (!site || optedOut()) return false;
+  if (!site || DEMO || optedOut()) return false;
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/count_visit`, {
       method: 'POST', keepalive: true, headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ p_site: site, p_event: event }),

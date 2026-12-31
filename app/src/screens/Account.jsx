@@ -9,6 +9,7 @@ import {
 } from '../data/sync.js';
 import { downloadBackup, downloadSetsCsv, readBackupFile, restoreBackup } from '../data/backup.js';
 import { ACCOUNTS_ENABLED } from '../config.js';
+import { DEMO } from '../lib/demo.js';
 import { getMeta } from '../data/db.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
@@ -121,8 +122,8 @@ export function Account() {
 
       {!accountsOn() ? (
         <section class="card coming stack-2">
-          <div class="row-gap"><Icon name="cloud" size={18} /><h2 class="h2">Sign-in is almost ready</h2></div>
-          <p class="muted body">Accounts and syncing between devices switch on once sign-in emails are set up. Until then, everything stays on this phone. Use a backup below to keep a copy.</p>
+          <div class="row-gap"><Icon name="cloud" size={18} /><h2 class="h2">{DEMO ? 'No account in the sample' : 'Sign-in is almost ready'}</h2></div>
+          <p class="muted body">{DEMO ? 'Accounts and syncing are switched off here, so sample workouts can\'t mix with yours. Tap Exit to go back to your own.' : 'Accounts and syncing between devices switch on once sign-in emails are set up. Until then, everything stays on this phone. Use a backup below to keep a copy.'}</p>
         </section>
       ) : user === undefined ? (
         <section class="card" aria-busy="true" />

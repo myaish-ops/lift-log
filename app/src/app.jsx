@@ -16,6 +16,7 @@ import { SharedPlan } from './screens/SharedPlan.jsx';
 import { Help } from './screens/Help.jsx';
 import { Settings } from './screens/Settings.jsx';
 import { Icon } from './ui/Icon.jsx';
+import { DEMO, exitDemo } from './lib/demo.js';
 import { updateReady, onUpdateReady, applyUpdate, BUSY_SCREENS } from './lib/updates.js';
 
 const TITLES = {
@@ -73,6 +74,7 @@ export function App() {
 
   return (
     <>
+      {DEMO && <div class="demo-bar"><span>Sample workouts, not yours</span><button type="button" onClick={exitDemo}>Exit</button></div>}
       {screen}
       <UpdatePill name={name} />
       {!NO_TABS.has(name) && <TabBar active={tabFor(name)} />}

@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
 import { ACCENTS, applyAccent } from '../lib/theme.js';
 import { checkForUpdates } from '../lib/updates.js';
+import { CAN_DEMO, DEMO, enterDemo, exitDemo } from '../lib/demo.js';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -82,6 +83,13 @@ export function Settings() {
         <ShareName />
         <AppVersion />
       </section>
+      {CAN_DEMO && (
+        <section class="card stack-3" aria-label="Sample workouts">
+          <h2 class="h2">Sample workouts</h2>
+          <p class="muted body">{DEMO ? 'You are looking at made-up workouts. Your own are untouched. Leaving deletes the sample and anything you tried in it.' : 'See the app with ten weeks of made-up workouts. They are kept apart from yours, never sync, and only exist on this test site.'}</p>
+          <button type="button" class="btn-secondary" onClick={DEMO ? exitDemo : enterDemo}>{DEMO ? 'Leave the sample' : 'Show sample workouts'}</button>
+        </section>
+      )}
     </main>
   );
 }

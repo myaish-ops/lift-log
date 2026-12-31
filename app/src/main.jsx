@@ -8,13 +8,17 @@ import { finishRedirectSignIn } from './data/cloud.js';
 import { ACCOUNTS_ENABLED } from './config.js';
 import { countOpen } from './lib/count.js';
 import { refreshHistoryKeys } from './data/db.js';
+import { DEMO } from './lib/demo.js';
 import './styles/tokens.css';
 import './styles/base.css';
 
 startTheme();
-refreshHistoryKeys().catch((e) => console.error('[liftlog] history keys', e));
-render(<App />, document.getElementById('app'));
-startViewportFit();
+const show = () => { render(<App />, document.getElementById('app')); startViewportFit(); };
+if (DEMO) import('./data/demo.js').then((m) => m.seedDemo()).catch((e) => console.error('[liftlog] sample data', e)).then(show);
+else {
+  refreshHistoryKeys().catch((e) => console.error('[liftlog] history keys', e));
+  show();
+}
 startUpdates();
 countOpen().catch(() => {});
 if (ACCOUNTS_ENABLED) {

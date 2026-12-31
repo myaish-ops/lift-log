@@ -782,3 +782,7 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .settings-link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; color: var(--text); text-decoration: none; font-weight: 500; }
 .settings-link + .settings-link { border-top: 1px solid var(--line); }
 @media (max-width: 350px) { .day-body svg { width: 84px; height: 182px; } .hero-name.xl { font-size: 58px; } .stepper-row > button { width: 40px; } .step-num { font-size: 29px; } .step-num.mid { font-size: 25px; } .step-num.long { font-size: 20px; } .steppers { gap: 8px; } .focus-set { padding: 14px 10px; } .feel { padding: 0 10px; } .past-bars { gap: 5px; } .past-bars > div { font-size: 10px; } .view-btn { width: 40px; height: 40px; } .logger-head { gap: 8px; } }
+
+/* Sample mode, test site only. */
+.demo-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; }
+.demo-bar button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 700; }
