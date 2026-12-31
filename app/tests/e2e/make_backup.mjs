@@ -5,7 +5,7 @@ import { buildBackup } from '../../src/data/backupCore.js';
 
 const out = process.argv[2] ?? 'progress-backup.json';
 const today = new Date();
-const iso = (d) => d.toISOString().slice(0, 10);
+const iso = (d) => new Date(d.getTime() + 5.5 * 3600000).toISOString().slice(0, 10); // Colombo's date
 const day = (offset) => { const d = new Date(today); d.setDate(d.getDate() - offset); return d; };
 
 // Workouts on Mon/Wed/Fri-ish going back 10 weeks, skipping one week (a break) 5 weeks ago.
@@ -40,10 +40,11 @@ dates.forEach((d, i) => {
   const kind = i % 2 === 0 ? 'A' : 'B';
   const sid = id('s');
   const start = new Date(d); start.setHours(18, 0, 0, 0);
+  if (start > today) start.setTime(today.getTime() - 75 * 60000); // never a workout in the future
   const end = new Date(start.getTime() + (55 + (i % 4) * 5) * 60000);
   tables.sessions.push({
     id: sid, planId: null, planVersionId: null, planDayId: null, dayPosition: 0, planName: 'Test plan',
-    dayName: kind === 'A' ? 'Upper A' : 'Lower B', localDate: iso(d), timeZone: 'Asia/Colombo',
+    dayName: kind === 'A' ? 'Upper A' : 'Lower B', localDate: iso(start), timeZone: 'Asia/Colombo',
     startedAt: start.toISOString(), endedAt: end.toISOString(), status: 'completed', lightDay: false, notes: '',
   });
   lifts[kind].forEach((l, pos) => {

@@ -303,7 +303,7 @@ def main():
         tmp = tempfile.mkdtemp()
         backup = os.path.join(tmp, 'backup.json')
         subprocess.run(['node', 'tests/e2e/make_backup.mjs', backup], check=True, capture_output=True)
-        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+        today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date() - dt.timedelta(days=7)  # a month that has workouts, even on the 1st
         this = today.strftime('%Y-%m')
         nxt = (today.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
 
@@ -362,7 +362,7 @@ def main():
             seg(pg, 'Weights in', 'Pounds (lb)')
             shot(pg, 's-settings')
             pg.goto(U + f'/#/recap/{this}')
-            expect(pg.get_by_role('heading', level=1)).to_contain_text('so far')
+            expect(pg.get_by_role('heading', level=1)).to_contain_text(today.strftime('%B'))
             shot(pg, 's-recap')
             ctx.close()
 

@@ -88,7 +88,7 @@ with sync_playwright() as p:
     # make it the active plan and delete the 2027 programme
     pg.goto(U + '/#/plans')
     cards = pg.locator('[aria-label="Your plans"] .link-card')
-    old_card = cards.filter(has_text='2027')
+    old_card = cards.filter(has_text='2027 programme')
     old_card.click()
     pg.wait_for_function("() => location.hash.startsWith('#/plan/')")
     pg.get_by_role('button', name=re.compile('Delete')).first.click()
