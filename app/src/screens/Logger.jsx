@@ -167,7 +167,7 @@ export function Logger({ id }) {
       )}
       {focus && (
         <FocusPage
-          session={session} at={at} show={show} open={open} blocks={blocks} cardProps={cardProps} live={live} finish={finish} finishText={editingPast ? 'Done' : late ? 'Save' : 'Finish'}
+          session={session} at={at} show={show} open={open} blocks={blocks} cardProps={cardProps} live={live} finish={finish} finishText={editingPast ? 'Done' : late ? 'Save workout' : 'Finish workout'}
           back={editingPast ? href('session', id) : href(late ? 'history' : 'today')} onAdd={() => setAdding(true)}
           onList={() => { setMeta('focusHint', true); setWorkoutView('list'); }} onDiscard={editingPast ? null : () => { setConfirmDiscard(true); document.querySelector('main')?.scrollTo(0, 0); }}
         />
@@ -268,7 +268,7 @@ function RestTimer({ slim = false }) {
     }
   }, [now, rest]);
 
-  if (!rest || now - rest.endAt > 10 * 60_000) return null;
+  if (!rest || now - rest.endAt > (slim ? 20_000 : 10 * 60_000)) return null;
   const left = Math.max(0, Math.ceil((rest.endAt - now) / 1000));
   const over = left === 0;
   const pct = Math.min(100, Math.max(0, 100 - (left / rest.totalS) * 100));
@@ -703,7 +703,8 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
       <header class="focus-head">
         <a class="icon-btn" href={back} aria-label="Leave the workout open and go back"><Icon name="back" size={20} /></a>
         <div class="focus-where">
-          <span>{at + 1} of {all.length}{block.group ? ` · superset ${block.group}` : ''}</span>
+          {live && <RestTimer slim />}
+          <span class="focus-count">{at + 1} of {all.length}{block.group ? ` · superset ${block.group}` : ''}</span>
           <span class="focus-dots" aria-hidden="true">{all.map((e, i) => <i key={e.id} class={i === at ? 'here' : e.skipped ? 'skip' : open(e) ? '' : 'full'} />)}</span>
         </div>
         <button type="button" class="icon-btn" aria-label={`Options for ${ex.name}`} onClick={() => { saveTyping(); setOptions(true); }}><Icon name="more" size={18} strokeWidth={3} /></button>
@@ -711,13 +712,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
       <FocusExercise
         key={ex.id} {...cardProps(ex, block)} noRest={!!block.group && inBlock < block.items.length - 1} options={options} closeOptions={() => setOptions(false)}
         onDone={onDone} later={later} show={show} live={live} finish={finish} onAdd={onAdd} onList={onList} onDiscard={onDiscard}
-        foot={(
-          <nav class="focus-foot" aria-label="Exercises">
-            <button type="button" disabled={!before} aria-label="Previous exercise" onClick={() => show(before)}><Icon name="back" size={16} />Previous</button>
-            <button type="button" onClick={finish}>{finishText}</button>
-            <button type="button" disabled={!after} aria-label="Next exercise" onClick={() => show(after)}>Next<Icon name="next" size={16} /></button>
-          </nav>
-        )}
+        before={before} after={after} finishText={finishText}
       />
     </div>
   );
@@ -727,7 +722,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
 const shortSet = (kind, s, unit) => (isReps(kind) ? (kind === 'bodyweight' && !(s.loadKg > 0) ? `× ${s.reps}` : `${fmtW(s.loadKg, unit)} × ${s.reps}`) : setText(kind, s, unit));
 
 function FocusExercise(props) {
-  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, onList, onDiscard, foot } = props;
+  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, onList, onDiscard, before, after, finishText } = props;
   const m = modelOf(props);
   const { lastWorking, steps, rows, aims, rest, planRest, anyDone, barType, bar, owned, each, other, warm } = m;
   const [felt, setFelt] = useState(null); // { id: the set it's about, feel, text }
@@ -754,7 +749,6 @@ function FocusExercise(props) {
   };
   const flip = () => { saveTyping(); setExerciseUnit(ex.historyKey, other); };
   const name = (r) => (r.set.kind === 'warmup' ? 'Warm-up' : r.set.kind === 'drop' ? 'Drop set' : `Set ${r.label}`);
-  const heading = current && (current.workingIndex === null ? name(current) : `${name(current)} of ${working.length}`);
   const onward = () => { if (tooSoon()) return; tapped(); if (later[0]) show(later[0]); else finish(); };
   // The plates for the weight in the box, which may only be the aim so far.
   const boxKg = barType && next ? next.set.loadKg ?? aims.get(next.set.id)?.loadKg ?? null : null;
@@ -764,15 +758,31 @@ function FocusExercise(props) {
   const plan = (ex.notes ?? '').split(/\s*[·;\n]\s*/).filter((x) => x && !/^rest:?\s*[\d½.\-–to\s]+(s|sec|secs|seconds?|m|mins?|minutes?)?\.?$/i.test(x)).join(' · ');
   const note = [machineNote, plan].filter(Boolean).join(' · ');
 
+  const title = (
+    <div class="focus-title">
+      <button type="button" class="focus-step" disabled={!before} aria-label="Previous exercise" onClick={() => show(before)}><Icon name="back" size={20} /></button>
+      <h2 class={`h2 focus-name${ex.name.length > 26 ? ' long' : ''}`}>{ex.name}</h2>
+      <button type="button" class="focus-step" disabled={!after} aria-label="Next exercise" onClick={() => show(after)}><Icon name="next" size={20} /></button>
+    </div>
+  );
+  const sheet = options && (
+    <ExerciseOptions
+      ex={ex} noRest={noRest} note={machineNote} rest={ownRest} planRest={planRest} first={first} last={lastOne}
+      onClose={closeOptions} onSwap={() => setSwapping(true)} onMove={(where) => moveExercise(ex.sessionId, ex.id, where)} onSkip={() => setSkipped(ex.id, true)}
+      onRemove={ex.added && !anyDone ? () => removeExercise(ex.id) : undefined}
+      onAddSet={(kind) => addSet(ex, kind)} workout={{ onAdd, onList, onDiscard, onFinish: finish, finishText }}
+    />
+  );
+
   if (ex.skipped) {
     return (
       <section class="exercise focus-ex" aria-label={ex.name} id={`log-${ex.id}`}>
-        <h2 class="h2 focus-name">{ex.name}</h2>
+        {title}
         <div class="focus-now"><p class="coach">Skipped today.</p><button type="button" class="btn-secondary" aria-label={`Bring back ${ex.name}`} onClick={() => setSkipped(ex.id, false)}>Bring it back</button></div>
         <div class="focus-cta">
           <button type="button" class="btn-primary btn-big" onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : 'Finish workout'}</span></button>
-          {foot}
         </div>
+        {sheet}
       </section>
     );
   }
@@ -780,76 +790,59 @@ function FocusExercise(props) {
   return (
     <section class="exercise focus-ex" aria-label={ex.name} id={`log-${ex.id}`}>
       <div class="focus-top">
-        <h2 class="h2 focus-name">{ex.name}</h2>
+        {title}
         {best ? (
           <button type="button" class="focus-sub" aria-expanded={past} aria-label={`Your best is ${setText(ex.kind, best, unit)}. ${past ? 'Hide' : 'Show'} past workouts`} onClick={() => setPast(!past)}>
             {steps ? formatSteps(steps) : formatTarget(ex.targetSets, ex.target)} · best {setText(ex.kind, best, unit)}<Icon name="progress" size={16} />
           </button>
         ) : <div class="focus-sub">{steps ? formatSteps(steps) : formatTarget(ex.targetSets, ex.target)}</div>}
-        {note && <button type="button" class={`focus-note${notes ? ' whole' : ''}`} aria-expanded={notes} onClick={() => setNotes(!notes)}><span>{note}</span></button>}
+        {note && (!did || notes) && <button type="button" class={`focus-note${notes ? ' whole' : ''}`} aria-expanded={notes} onClick={() => setNotes(!notes)}><span>{note}</span></button>}
         {ex.swappedFrom && <div class="muted small">Swapped from {ex.swappedFrom}</div>}
       </div>
       {past && <PastChart kind={ex.kind} tops={tops} best={best} rows={working} aim={next ? { ...aims.get(next.set.id), ...(next.set.loadKg !== null ? { loadKg: next.set.loadKg } : {}), ...(next.set.reps !== null ? { reps: next.set.reps } : {}) } : null} unit={unit} />}
       {(askBar || changingBar) && <BarAsk type={barType} unit={unit} current={bars[barType]} onDone={() => setChangingBar(false)} />}
 
-      <div class="focus-now">
-        {asking && (
-          <div class="did" role="status">
-            {result}
-            <div class="feel-row" role="group" aria-label="How did that set feel?">
-              {FEELS.map(([f, label]) => <button key={f} type="button" class="feel" onClick={() => feel(f)}>{label}</button>)}
-            </div>
-            <span class="muted small">How did that feel?</span>
-          </div>
-        )}
-        {current ? (
-          <>
-            {!asking && (
+      {current ? (
+        <FocusSet
+          key={current.set.id} set={current.set} label={current.label} name={name(current)} kind={ex.kind} unit={unit} each={each} flip={flip}
+          last={current.workingIndex !== null ? lastWorking[current.workingIndex] ?? null : null} aim={aims.get(current.set.id)}
+          rest={current.set.kind === 'warmup' ? (noRest ? 0 : 60) : rest} onDone={onDone} above={<>
+            <Pills kind={ex.kind} rows={rows} current={current} name={name} unit={unit} />
+            {asking ? (
+              <div class="did" role="status">
+                {result || <div class="did-line">How did that feel?</div>}
+                <div class="feel-row" role="group" aria-label="How did that set feel?">
+                  {FEELS.map(([f, label]) => <button key={f} type="button" class="feel" onClick={() => feel(f)}>{label}</button>)}
+                </div>
+              </div>
+            ) : (
               <div class="focus-say">
                 {steps && result}
-                <div class="focus-set-name">{heading}{current.workingIndex !== null && steps?.[current.workingIndex] ? ` · ${formatSteps([steps[current.workingIndex]])} reps` : ''}</div>
-                {current.workingIndex !== null && (
+                {current.workingIndex !== null && !askBar && (
                   <p class="coach">
                     {said ? said.text : coachLine({ kind: ex.kind, unit, last: lastWorking[current.workingIndex] ?? null, aim: aims.get(current.set.id), first: lastWorking.length === 0 && current.workingIndex === 0 })}
                     {said && <button type="button" class="coach-undo" onClick={() => setFelt(null)}>Change</button>}
                   </p>
                 )}
-                {current.set.kind !== 'working' && <button type="button" class="coach-undo" onClick={() => removeSet(current.set.id)}>Remove</button>}
+                {warm.length > 0 && !said && <button type="button" class="coach-undo" onClick={() => { saveTyping(); addWarmups(ex, warm.map((w) => ({ loadKg: toKg(w.load, unit), reps: w.reps }))); }}>Warm up first? {warm.map((w) => w.load).join(', ')} {unit}</button>}
+                {current.set.kind !== 'working' && <button type="button" class="coach-undo" onClick={() => removeSet(current.set.id)}>Remove this {current.set.kind === 'warmup' ? 'warm-up' : 'drop set'}</button>}
               </div>
             )}
-            <FocusSet
-              key={current.set.id} set={current.set} label={current.label} name={name(current)} kind={ex.kind} unit={unit} each={each} flip={flip}
-              last={current.workingIndex !== null ? lastWorking[current.workingIndex] ?? null : null} aim={aims.get(current.set.id)}
-              rest={current.set.kind === 'warmup' ? (noRest ? 0 : 60) : rest} onDone={onDone} live={live} foot={foot}
-              under={<>
-                {plates && !askBar && <button type="button" class="focus-plates" aria-label="Change bar weight" onClick={() => setChangingBar(!changingBar)}><PlatesLine plates={plates} plateW={boxW} unit={unit} bar={bar} /></button>}
-                {warm.length > 0 && <button type="button" class="focus-warm" onClick={() => { saveTyping(); addWarmups(ex, warm.map((w) => ({ loadKg: toKg(w.load, unit), reps: w.reps }))); }}>Warm up first? {warm.map((w) => w.load).join(', ')} {unit}</button>}
-                <Pills kind={ex.kind} rows={rows} current={current} name={name} unit={unit} />
-              </>}
-            />
-          </>
-        ) : (
-          <>
-            <div class="focus-say"><div class="focus-set-name">All {working.length} {working.length === 1 ? 'set' : 'sets'} done</div>{result}</div>
-            <Pills kind={ex.kind} rows={rows} current={null} name={name} unit={unit} />
-          </>
-        )}
-      </div>
-      {!current && (
-        <div class="focus-cta">
-          {live && <RestTimer slim />}
-          <button type="button" class="btn-primary btn-big" onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : live ? 'Finish workout' : 'Save workout'}</span></button>
-          {foot}
-        </div>
-      )}
-      {options && (
-        <ExerciseOptions
-          ex={ex} noRest={noRest} note={machineNote} rest={ownRest} planRest={planRest} first={first} last={lastOne}
-          onClose={closeOptions} onSwap={() => setSwapping(true)} onMove={(where) => moveExercise(ex.sessionId, ex.id, where)} onSkip={() => setSkipped(ex.id, true)}
-          onRemove={ex.added && !anyDone ? () => removeExercise(ex.id) : undefined}
-          onAddSet={(kind) => addSet(ex, kind)} workout={{ onAdd, onList, onDiscard }}
+          </>}
+          under={plates && !askBar && !asking && <button type="button" class="focus-plates" aria-label="Change bar weight" onClick={() => setChangingBar(!changingBar)}><PlatesLine plates={plates} plateW={boxW} unit={unit} bar={bar} /></button>}
         />
+      ) : (
+        <>
+          <div class="focus-now">
+            <Pills kind={ex.kind} rows={rows} current={null} name={name} unit={unit} />
+            <div class="focus-say"><div class="focus-set-name">All {working.length} {working.length === 1 ? 'set' : 'sets'} done</div>{result}</div>
+          </div>
+          <div class="focus-cta">
+            <button type="button" class="btn-primary btn-big" onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : live ? 'Finish workout' : 'Save workout'}</span></button>
+          </div>
+        </>
       )}
+      {sheet}
       {swapping && (
         <ExercisePicker
           title={`Swap ${ex.name}`}
@@ -873,7 +866,7 @@ function Pills({ kind, rows, current, name, unit }) {
   );
 }
 
-function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, onDone, live, foot, under: below }) {
+function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, onDone, live, above, under: below }) {
   const { a, b, ta, tb, setTa, setTb, msg, note, read, typing, save, tick } = useSet({ set, kind, last, rest, unit });
   const [busy, setBusy] = useState(false);
   // Empty boxes start with the aim, ready to change. After the hook's own reset, so it can't be wiped.
@@ -905,9 +898,9 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
   const box = (field, text, setText_, mode, caption) => (
     <div class="stepper">
       <button type="button" aria-label={words[field][0]} onClick={() => bump(field, text, setText_, -1)}><Icon name="minus" size={24} strokeWidth={2.4} /></button>
-      <div class="stepper-mid">
+      <div class="stepper-mid" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector('input').focus(); }}>
         <input
-          class="step-num" inputmode={mode} aria-label={`Set ${label} ${names[field]}`} value={text} placeholder="–"
+          class={`step-num${text.length > 4 ? ' long' : ''}`} style={{ width: `${Math.max(text.replace(/[.,]/g, '').length + (/[.,]/.test(text) ? 0.55 : 0), 1) + 0.15}ch` }} inputmode={mode} aria-label={`Set ${label} ${names[field]}`} value={text} placeholder="–"
           aria-invalid={msg[field]?.level === 'error'} onFocus={(e) => e.currentTarget.select()}
           onInput={(e) => typing(field, e.currentTarget.value, setText_)} onBlur={() => save(field, text)}
         />
@@ -918,16 +911,17 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
   );
   return (
     <>
-      <div class="steppers">
-        {box(a, ta, setTa, 'decimal', <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch to ${unit === 'lb' ? 'kg' : 'lb'}`} onClick={flip}>{under[0]}</button>)}
-        {box(b, tb, setTb, b === 'reps' ? 'numeric' : 'decimal', <span class="unit-btn">{under[1].toLowerCase()}</span>)}
+      <div class="focus-now">
+        {above}
+        <div class="steppers">
+          {box(a, ta, setTa, 'decimal', <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch to ${unit === 'lb' ? 'kg' : 'lb'}`} onClick={flip}>{under[0]}</button>)}
+          {box(b, tb, setTb, b === 'reps' ? 'numeric' : 'decimal', <span class="unit-btn">{under[1].toLowerCase()}</span>)}
+        </div>
+        {shown && <div class={`set-msg ${shown.level}`} role="status">{shown.text}</div>}
+        {below}
       </div>
-      {shown && <div class={`set-msg ${shown.level}`} role="status">{shown.text}</div>}
-      {below}
       <div class="focus-cta">
-        {live && <RestTimer slim />}
         <button type="button" class="btn-primary btn-big" disabled={busy} onClick={doneIt}>{name} done</button>
-        {foot}
       </div>
     </>
   );

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { whatToBeat } from '../../src/domain/progression.js';
 import { stepHint } from '../../src/domain/pyramid.js';
 
@@ -33,4 +34,10 @@ test('more weight only once every planned set reached the top', () => {
   const t = { kind: 'reps', min: 8, max: 10, perSide: false };
   assert.equal(whatToBeat(day([[22, 10]]), t, { sets: 3 }).text, 'Same weight for all 3 sets');
   assert.equal(whatToBeat(day([[22, 10], [22, 10], [22, 10]]), t, { sets: 3 }).text, 'Try 24.5 kg for 8+');
+});
+
+// On an iPhone, vh is the screen without Safari's bars: a sheet of 88vh ran off the top, close button and all.
+test('no plain vh heights in the styles', () => {
+  const css = readFileSync(new URL('../../src/styles/base.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(css.match(/[\d.]+vh\b/g) ?? [], []);
 });

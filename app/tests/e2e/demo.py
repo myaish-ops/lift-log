@@ -23,6 +23,11 @@ with sync_playwright() as p:
     pg.goto(U + '/#/progress'); expect(pg.get_by_text('Could use a push')).to_be_visible(); check(True, 'a stalled lift shows its notice')
     pg.goto(U + '/#/today'); pg.get_by_role('button', name=re.compile('Start workout|Do it')).click(); pg.wait_for_url('**/#/log/**'); pg.locator('button.focus-sub').click(); expect(pg.locator('.past')).to_be_visible(); check(pg.locator('.past-bars > div').count() == 6, 'Focus: five past workouts and today'); pg.locator('button.focus-sub').click(); shot('focus')
     pg.locator('.focus-cta .btn-big').click(); expect(pg.locator('.feel-row').get_by_role('button', name='Easy')).to_be_visible(); expect(pg.locator('.did-line')).to_be_visible(); pg.locator('.feel-row').get_by_role('button', name='Easy').click(); shot('feel'); check(True, 'a sample set can be logged')
+    # Safari with its bars showing leaves about 645 px on his iPhone: Focus still fits, and the menu never leaves the screen
+    pg.set_viewport_size({'width': 390, 'height': 645}); pg.wait_for_timeout(300); check(pg.evaluate("() => { const m = document.querySelector('main'); return m.scrollHeight - m.clientHeight; }") <= 0, 'Focus fits with the browser bars showing')
+    pg.get_by_role('button', name=re.compile('^Options for')).click(); sheet = pg.get_by_role('dialog'); x = sheet.get_by_role('button', name='Close')
+    def inside(msg): r = x.bounding_box(); check(0 <= r['y'] and r['y'] + r['height'] <= 645, msg)
+    inside('menu: close is on screen'); shot('menu'); sheet.evaluate('e => e.scrollTo(0, 9999)'); inside('and still there after scrolling'); x.click(); pg.set_viewport_size({'width': 390, 'height': 797})
     pg.goto(U + '/#/today'); pg.reload(); expect(pg.get_by_role('link', name=re.compile('Resume'))).to_be_visible(); check(pg.evaluate(COUNT, 'liftlog-demo') == n + 1, 'reopening keeps the sample as it was')
     pg.goto(U + '/#/account'); check(pg.get_by_label('Email').count() == 0, 'no sign-in in the sample'); check(not cloud, f'nothing sent to the cloud {cloud[:2]}')
     pg.locator('.demo-bar button').click(); expect(pg.get_by_text('Sample workouts, not yours')).to_have_count(0); expect(pg.locator('.hero-name')).to_contain_text('Day 1'); check(pg.evaluate(COUNT, 'liftlog-demo') is None and pg.evaluate(COUNT, 'liftlog') == 0, 'Exit deletes the sample and brings your own back')

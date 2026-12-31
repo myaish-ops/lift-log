@@ -49,7 +49,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(650); nxt.click(); expect(pg.get_by_role('region', name=re.compile('^Chest-supported row'))).to_be_visible(); check('2 of 9' in pg.locator('.focus-where').inner_text(), 'on to the next exercise')
     # leave and come back; switch views
     pg.goto(U + '/#/today'); pg.get_by_role('link', name=re.compile('Resume')).click(); expect(pg.get_by_text('2 of 9')).to_be_visible(); check(True, 'coming back opens the exercise you were on')
-    menu(); pg.get_by_role('button', name='Show the whole workout as a list').click(); expect(pg.locator('section.exercise')).to_have_count(9); check(pg.locator('.set-grid.done').count() == 3, 'the list shows the same sets')
+    menu(); pg.get_by_role('button', name='See the whole workout').click(); expect(pg.locator('section.exercise')).to_have_count(9); check(pg.locator('.set-grid.done').count() == 3, 'the list shows the same sets')
     pg.get_by_role('button', name='Show one exercise at a time').click(); expect(pg.locator('section.exercise')).to_have_count(1)
     # the whole workout, by the button alone
     def go_through(limit=400):
@@ -74,21 +74,21 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Previous exercise').click(); expect(pg.get_by_text('1 of 9')).to_be_visible()
     # options, unit, extra sets
     pg.get_by_role('button', name=re.compile('Weights in kg. Switch')).click(); expect(pg.get_by_role('button', name=re.compile('Weights in lb. Switch'))).to_be_visible(); check(kg() not in ('', '22.5'), f'pounds: {kg()}'); a = float(kg()); pg.get_by_role('button', name='More weight').click(); check(float(kg()) > a and float(kg()) % 2.5 == 0, f'plus in pounds: {kg()}'); pg.get_by_role('button', name=re.compile('Weights in lb. Switch')).click()
-    menu(); pg.get_by_role('button', name='Warm-up', exact=True).click(); expect(at_button('Warm-up')).to_be_visible(); pg.get_by_role('button', name='Remove').click(); expect(at_button('Set 3')).to_be_visible(); check(True, 'warm-up sets can be added and removed')
+    menu(); pg.get_by_role('button', name='Add a set').click(); pg.get_by_role('button', name=re.compile('^Warm-up set')).click(); expect(at_button('Warm-up')).to_be_visible(); pg.get_by_role('button', name='Remove this warm-up').click(); expect(at_button('Set 3')).to_be_visible(); check(True, 'warm-up sets can be added and removed')
     pg.get_by_role('button', name='Options for Incline dumbbell press').click(); pg.get_by_role('button', name='Skip it today').click(); expect(pg.get_by_text('Skipped today')).to_be_visible(); expect(pg.get_by_role('button', name=re.compile('^Next: '))).to_be_visible(); check(True, 'a skipped exercise offers the next one')
-    pg.get_by_role('button', name='Finish', exact=True).click(); pg.wait_for_url('**/#/summary/**')
+    menu(); pg.get_by_role('dialog').get_by_role('button', name='Finish workout').click(); pg.wait_for_url('**/#/summary/**')
     # superset and bodyweight, pyramid
     pg.goto(U + '/#/import'); pg.locator('textarea').fill('Day 1\nBarbell squat 10,8,6\nSuperset:\nPull ups 2x8\nDumbbell curl 2x10\n\nPlank 2x60 s'); pg.get_by_role('button', name='Read it').click(); pg.get_by_label('Plan name').fill('Mix'); pg.get_by_role('button', name='Save plan').click(); pg.wait_for_url('**/#/plan/**')
     m = pg.get_by_role('button', name=re.compile('active', re.I)); m.first.click() if m.count() else None
     pg.goto(U + '/#/today'); expect(pg.locator('.hero-name')).to_contain_text('Day 1'); pg.get_by_role('button', name='Start workout').click(); pg.wait_for_url('**/#/log/**')
-    expect(pg.locator('.focus-set-name', has_text='10 reps')).to_be_visible(); check(reps() == '10', 'a pyramid starts at its first step')
+    check(reps() == '10', 'a pyramid starts at its first step')
     unk = pg.get_by_role('button', name=re.compile("I don't know"))
     if unk.count(): unk.first.click()
     pg.get_by_label(re.compile('weight in')).fill('60'); done('Set 1').click(); expect(at_button('Set 2')).to_be_visible(); boxes('60', '8', 'next step'); check(feel('Easy').count() == 0, 'no feel question in a pyramid'); done('Set 2').click(); expect(at_button('Set 3')).to_be_visible(); done('Set 3').click()
     pg.wait_for_timeout(650); pg.get_by_role('button', name=re.compile('^Next: ')).click(); order = []
     for _ in range(4): expect(pg.locator('.steppers')).to_be_visible(); order.append(pg.locator('section.exercise h2').inner_text()); w = pg.get_by_label(re.compile('weight in')); (w.fill('10'), w.blur()) if 'curl' in order[-1] and w.input_value() == '' else None; pg.wait_for_timeout(650); pg.locator('.focus-cta .btn-big').click(); pg.wait_for_timeout(250)
     check(order[0] == order[2] and order[1] == order[3] and order[0] != order[1], f'a superset alternates: {order}')
-    pg.get_by_role('button', name='Finish', exact=True).click(); pg.wait_for_url('**/#/summary/**')
+    menu(); pg.get_by_role('dialog').get_by_role('button', name='Finish workout').click(); pg.wait_for_url('**/#/summary/**')
     # the line on Today: same all day, never twice in a month
     seen = {}
     for d in range(12, 31):

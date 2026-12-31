@@ -126,11 +126,13 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='Show one exercise at a time').click(); expect(pg.locator('.steppers')).to_be_visible(); audit('focus')
         audit('focus-asking'); easy = pg.locator('.feel-row').get_by_role('button', name='Easy'); easy.click() if easy.count() else None; audit('focus-feel'); past = pg.locator('button.focus-sub'); past.click() if past.count() else None; audit('focus-past'); past.click() if past.count() else None
         pg.get_by_label(re.compile('weight in')).fill('102.5'); pg.get_by_label(re.compile('weight in')).blur(); audit('focus-long-number'); pg.get_by_label(re.compile('Set . reps')).fill('abc'); pg.locator('.focus-cta .btn-big').click(); audit('focus-error'); pg.get_by_label(re.compile('Set . reps')).fill('9')
-        pg.get_by_role('button', name=re.compile('^Options for')).click(); audit('focus-options'); pg.get_by_role('button', name='Close').click(); pg.get_by_role('button', name='Next exercise').click(); audit('focus-next')
+        pg.get_by_role('button', name=re.compile('^Options for')).click(); audit('focus-options')
+        for word, tag in (('^Rest', 'rest'), ('^Machine note', 'note'), ('^Add a set', 'sets'), ('^Change the order', 'order')): pg.get_by_role('dialog').get_by_role('button', name=re.compile(word)).click(); audit('focus-options-' + tag); pg.get_by_role('button', name='Back to all options').click()
+        pg.get_by_role('button', name='Close').click(); pg.get_by_role('button', name='Next exercise').click(); audit('focus-next')
         for _ in range(12):
             if pg.get_by_role('button', name='Next exercise').is_disabled(): break
             pg.get_by_role('button', name='Next exercise').click()
-        audit('focus-last'); pg.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('button', name='Show the whole workout as a list').click()
+        audit('focus-last'); pg.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('button', name='See the whole workout').click()
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
         pg.get_by_role('radio', name='Tough').click(); audit('summary-feel')
         pg.goto(U + '/#/history'); audit('history')
@@ -189,9 +191,9 @@ with sync_playwright() as p:
             warm.click(); audit('logger-warmups')
         # options, notes, skipping, adding; starters; missed workouts; history from other apps
         ex = pg.locator('section.exercise').first; name = ex.locator('h2').inner_text()
-        ex.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_label('Machine note').fill('Seat 4, pin 7, a rather long note about the narrow grip handles and foot position')
+        ex.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('dialog').get_by_role('button', name=re.compile('^Machine note')).click(); pg.get_by_role('dialog').get_by_label('Machine note').fill('Seat 4, pin 7, a rather long note about the narrow grip handles and foot position')
         pg.evaluate("() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; }"); audit('logger-options-end')
-        pg.get_by_role('button', name='Skip it today').click(); audit('logger-skipped'); pg.get_by_role('button', name=re.compile('^Bring back')).click(); audit('logger-note')
+        (pg.get_by_role('button', name='Back to all options').click() if pg.get_by_role('button', name='Back to all options').count() else None, pg.get_by_role('button', name='Skip it today').click()); audit('logger-skipped'); pg.get_by_role('button', name=re.compile('^Bring back')).click(); audit('logger-note')
         pg.get_by_role('button', name='Add an exercise').click(); audit('logger-add'); pg.get_by_label('Search exercises').fill('leg press'); pg.get_by_role('listitem').filter(has_text='Leg press').first.click()
         extra = pg.get_by_role('region', name='Leg press', exact=True).last; extra.get_by_label(re.compile('^Set 1 weight')).fill('200'); extra.get_by_label('Set 1 reps').fill('10'); extra.get_by_role('button', name='Mark set 1 done').click()
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('region', name='Added exercises')).to_be_visible(); audit('summary-extra')

@@ -30,14 +30,14 @@ with sync_playwright() as p:
     add(a, 'leg press', 'Leg press', two); n = len([x for x in rows(a, 'sessionExercises') if x['name'] == 'Leg press']); probe('double-tapping an exercise adds it once', n == 1, n)
     log(a, 'Leg press', 1, 100, 10)
     # superset: moving one half moves both
-    a.get_by_role('button', name='Options for EZ-bar curl').click(); a.get_by_role('dialog').get_by_role('button', name='Move up').click(); a.wait_for_timeout(300)
+    a.get_by_role('button', name='Options for EZ-bar curl').click(); a.get_by_role('button', name='Change the order').click(); a.get_by_role('dialog').get_by_role('button', name='Move up').click(); a.wait_for_timeout(300)
     o = a.locator('section.exercise h2').all_inner_texts(); i = o.index('EZ-bar curl'); probe('moving half a superset keeps the pair together', o[i + 1] == 'Rope triceps pushdown' and a.locator('section.superset').count() == 1, o)
     # skip with a set done, then finish
     log(a, 'Barbell row', 1, 60, 8); a.get_by_role('button', name='Options for Barbell row').click(); a.get_by_role('button', name='Skip it today').click(); expect(a.get_by_role('region', name='Barbell row', exact=True)).to_contain_text('1 set kept')
     # note typed, then the sheet closed by tapping outside
-    a.get_by_role('button', name='Options for Lat pulldown').click(); a.get_by_label('Machine note').fill('<b>pin 7</b> & “wide”'); a.locator('.sheet-backdrop').click(position={'x': 10, 'y': 10}); a.wait_for_timeout(300)
+    a.get_by_role('button', name='Options for Lat pulldown').click(); a.get_by_role('dialog').get_by_role('button', name=re.compile('^Machine note')).click(); a.get_by_role('dialog').get_by_label('Machine note').fill('<b>pin 7</b> & “wide”'); a.locator('.sheet-backdrop').click(position={'x': 10, 'y': 10}); a.wait_for_timeout(300)
     probe('a note is kept when the sheet is closed by tapping outside, and shown as plain text', '<b>pin 7</b> & “wide”' in a.get_by_role('region', name='Lat pulldown', exact=True).inner_text())
-    a.get_by_role('button', name='Options for Barbell bench press').click(); a.get_by_role('dialog').get_by_role('radio', name='1½ min').click(); a.keyboard.press('Escape'); a.get_by_role('button', name=re.compile("I don't know")).first.click()
+    a.get_by_role('button', name='Options for Barbell bench press').click(); a.get_by_role('dialog').get_by_role('button', name=re.compile('^Rest')).click(); a.get_by_role('dialog').get_by_role('radio', name='1½ min').click(); a.keyboard.press('Escape'); a.get_by_role('button', name=re.compile("I don't know")).first.click()
     log(a, 'Barbell bench press', 1, 60, 8); a.wait_for_timeout(200); r = {x['key']: x['value'] for x in rows(a, 'meta')}.get('rest') or {}; probe('the rest time picked is used', r.get('totalS') == 90, r.get('totalS'))
     a.get_by_role('button', name='Finish').click(); a.wait_for_url('**/#/summary/**')
     expect(a.locator('#headline')).to_be_visible(); a.wait_for_timeout(300)

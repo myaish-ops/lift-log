@@ -115,9 +115,27 @@ export function Today() {
       )}
 
       {!resume && <section class={`hero${ask ? ' hero-ask' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
+        <div class="hero-kick">
+          <div class="kicker">{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
+          <button class="pick-day" aria-expanded={picking} onClick={() => setPicking(!picking)}>Pick another day</button>
+        </div>
+        {picking && (
+          <div class="choices" role="list">
+            {plan.days.map((d) => (
+              <button
+                key={d.id}
+                role="listitem"
+                class={`choice${d.position === day.position ? ' choice-on' : ''}`}
+                onClick={() => { setPicked(d.position === nextPos && !plansDay.ask ? null : d.position); setPicking(false); }}
+              >
+                <span class="choice-name">{d.name}</span>
+                <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{tag(d)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div class="hero-top">
           <div class="hero-text">
-            <div class="kicker">{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
             <DayName name={day.name} />
             <div class="hero-count">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {daySets} {daySets === 1 ? 'set' : 'sets'}</div>
           </div>
@@ -138,22 +156,6 @@ export function Today() {
           <button class="btn-primary btn-big" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </button>
-        )}
-        <button class="btn-ghost pick-day" aria-expanded={picking} onClick={() => setPicking(!picking)}>Pick another day</button>
-        {picking && (
-          <div class="choices" role="list">
-            {plan.days.map((d) => (
-              <button
-                key={d.id}
-                role="listitem"
-                class={`choice${d.position === day.position ? ' choice-on' : ''}`}
-                onClick={() => { setPicked(d.position === nextPos && !plansDay.ask ? null : d.position); setPicking(false); }}
-              >
-                <span class="choice-name">{d.name}</span>
-                <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{tag(d)}</span>
-              </button>
-            ))}
-          </div>
         )}
       </section>}
     </main>
