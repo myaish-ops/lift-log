@@ -3,6 +3,7 @@ import os, re, struct, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 U = 'http://localhost:4184'
 PLAN = 'Bench day\nBarbell bench press 3x5\nDumbbell curl 3x10\nTriceps pushdown 3x12'
@@ -42,19 +43,19 @@ with sync_playwright() as p:
     pg.clock.install(time='2026-12-14T18:00:00+05:30'); pg.clock.resume()
 
     # ---- Accent colour
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     expect(pg.get_by_role('radio', name='Blue')).to_be_visible()
-    green = pg.evaluate("() => getComputedStyle(document.querySelector('.btn-primary')).backgroundColor")
+    green = pg.evaluate("() => getComputedStyle(document.querySelector('.tabbar a[aria-current=page]')).color")
     pg.get_by_role('radio', name='Blue').click()
-    blue = pg.evaluate("() => getComputedStyle(document.querySelector('.btn-primary')).backgroundColor")
-    check(green == 'rgb(126, 226, 168)' and blue == 'rgb(124, 184, 255)', f'accent switches the main button colour ({green} → {blue})')
+    blue = pg.evaluate("() => getComputedStyle(document.querySelector('.tabbar a[aria-current=page]')).color")
+    check(green == 'rgb(126, 226, 168)' and blue == 'rgb(124, 184, 255)', f'accent switches the active tab colour ({green} → {blue})')
     expect(pg.get_by_role('radio', name='Blue')).to_have_attribute('aria-checked', 'true')
     check(True, 'chosen colour is marked')
     pg.reload()
     expect(pg.get_by_role('radio', name='Blue')).to_be_visible()
-    check(pg.evaluate("() => getComputedStyle(document.querySelector('.btn-primary')).backgroundColor") == blue, 'accent kept after reopening')
+    check(pg.evaluate("() => getComputedStyle(document.querySelector('.tabbar a[aria-current=page]')).color") == blue, 'accent kept after reopening')
     tab = pg.evaluate("() => getComputedStyle(document.querySelector('.tabbar a[aria-current=page]')).color")
-    check(tab == blue, 'active tab uses the accent')
+    pg.goto(U + '/#/plans'); expect(pg.locator('.btn-primary').first).to_be_visible(); check(tab == blue and pg.evaluate("() => getComputedStyle(document.querySelector('.btn-primary')).backgroundColor") == blue, 'active tab and main button use the accent')
 
     # ---- A plan with a barbell lift
     pg.goto(U + '/#/import')
@@ -94,7 +95,7 @@ with sync_playwright() as p:
     pg.wait_for_function("() => !location.hash.startsWith('#/log/')")
     pg.wait_for_timeout(300)
     # Bar weight setting
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     try:
         pg.get_by_label('Barbell weight').fill('15'); pg.get_by_label('Barbell weight').press('Enter')
     except Exception:

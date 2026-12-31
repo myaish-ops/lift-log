@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlparse, parse_qs
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import load_2027, pick_day
 
@@ -202,7 +203,7 @@ def main():
             print('idle on the Account screen: no repeat syncing')
             assert fake.count('me@example.com', 'sessions') == 1, fake.count('me@example.com', 'sessions')
             assert fake.count('me@example.com', 'sets') >= 3
-            assert fake.count('me@example.com', 'settings') == 1  # activePlanId
+            assert fake.count('me@example.com', 'settings') == 2  # activePlanId, workoutView
             print('phone A: signed-out data moved into the account:', fake.count('me@example.com'), 'records')
 
             # ---- Phone B: sign in, everything arrives.
@@ -216,7 +217,7 @@ def main():
             print('phone B: plan, workout and rotation arrived')
 
             # ---- A change on B reaches A.
-            b.goto(f'{URL}/#/plans')
+            b.goto(f'{URL}/#/settings')
             b.get_by_label('Week starts on').select_option('Sunday')
             b.wait_for_timeout(5000)  # background sync after a change
             assert any(k[1] == 'settings' and k[2] == 'weekStart' for k in fake.records), 'week start not sent'

@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA  # noqa: E402
 
@@ -130,7 +131,7 @@ with sync_playwright() as p:
     check(True, 'picking the same lift explains instead of combining')
 
     # ---- Name on share pictures: saved, kept after a reload
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     box = pg.get_by_label('Name on share pictures')
     box.fill('  @tester  ')
     box.press('Enter')

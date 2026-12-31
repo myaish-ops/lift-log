@@ -19,7 +19,7 @@ export function headlineOf(counts, records, s) {
   }
   if (s.lightDay) return 'Light day done. It still counts.';
   const compared = counts.progressed + counts.held + counts.dropped;
-  if (compared === 0) return 'Nice work. Next time you will have numbers to beat.';
+  if (compared === 0) return "Nice work. Now you've got numbers to beat.";
   if (counts.progressed > 0 && counts.progressed >= counts.dropped) {
     return counts.progressed === 1 ? '1 lift beat last time.' : `${counts.progressed} lifts beat last time.`;
   }

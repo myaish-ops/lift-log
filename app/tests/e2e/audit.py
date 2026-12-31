@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from fixtures import load_2027
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 U = 'http://localhost:4184'
 OUT = '/tmp/audit'
@@ -121,6 +122,15 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='Close').first.click() if pg.get_by_role('button', name='Close').count() else pg.keyboard.press('Escape')
         card.get_by_label('Set 2 reps').fill('abc'); card.get_by_label('Set 2 reps').blur(); audit('logger-field-error')
         card.get_by_label('Set 2 reps').fill('9')
+        # the Focus view of the same workout
+        pg.get_by_role('button', name='Show one exercise at a time').click(); expect(pg.locator('.focus-set')).to_be_visible(); audit('focus')
+        pg.get_by_role('radio', name='Easy').click() if pg.get_by_role('radio', name='Easy').count() else None; audit('focus-feel')
+        pg.get_by_label(re.compile('weight in')).fill('102.5'); pg.get_by_label(re.compile('weight in')).blur(); audit('focus-long-number'); pg.get_by_label(re.compile('Set . reps')).fill('abc'); pg.locator('.focus-cta .btn-big').click(); audit('focus-error'); pg.get_by_label(re.compile('Set . reps')).fill('9')
+        pg.get_by_role('button', name='Add or change sets').click(); audit('focus-sets'); pg.get_by_role('button', name='Next exercise').click(); audit('focus-next')
+        for _ in range(12):
+            if pg.get_by_role('button', name='Next exercise').is_disabled(): break
+            pg.get_by_role('button', name='Next exercise').click()
+        audit('focus-last'); pg.get_by_role('button', name='Show the whole workout as a list').click()
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
         pg.get_by_role('radio', name='Tough').click(); audit('summary-feel')
         pg.goto(U + '/#/history'); audit('history')
@@ -140,7 +150,7 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='Same as…').click(); audit('exercise-same-as')
         pg.goto(U + '/#/exercise/k%3Aplank'); audit('exercise-time')
         pg.goto(U + '/#/exercise/k%3Apull-up'); audit('exercise-bodyweight')
-        pg.goto(U + '/#/plans'); audit('plans')
+        pg.goto(U + '/#/plans'); audit('plans'); pg.goto(U + '/#/settings'); audit('settings'); pg.goto(U + '/#/plans')
         pg.locator('[aria-label="Your plans"] .link-card').first.click(); audit('plan-view')
         pg.get_by_role('link', name=re.compile('Edit')).first.click(); audit('plan-edit')
         pg.locator('.ed-ex .ed-name').first.click(); audit('picker')
@@ -166,7 +176,7 @@ with sync_playwright() as p:
         pg.goto(U + '/#/plans'); audit('plans-long-name'); pg.goto(U + '/#/today'); audit('today-long-name')
         pg.goto(link); expect(pg.get_by_role('button', name='Use this plan')).to_be_visible(); audit('shared-preview')
         pg.goto(link[:-30]); expect(pg.get_by_text("Can't open this plan")).to_be_visible(); audit('shared-broken')
-        pg.goto(U + '/#/plans'); pg.get_by_role('radio', name='Pounds (lb)').click(); audit('settings-lb')
+        pg.goto(U + '/#/settings'); pg.get_by_role('radio', name='Pounds (lb)').click(); audit('settings-lb')
         pg.goto(U + '/#/progress'); audit('progress-lb')
         pg.goto(U + '/#/exercise/k%3Abarbell-bench-press'); audit('exercise-lb')
         pg.goto(U + '/#/today'); audit('today-lb')

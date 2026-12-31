@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from updates import build, copy_into, poll  # noqa: E402
 
@@ -58,7 +59,7 @@ def main():
             pg = ctx.new_page()
             errors = []
             pg.on('pageerror', lambda e: errors.append(str(e)))
-            pg.goto(f'{URL}/#/plans')
+            pg.goto(f'{URL}/#/settings')
             check(poll(pg, '() => !!navigator.serviceWorker.controller'), 'offline support is running')
             pg.reload()
             pg.wait_for_selector('.app-version')
@@ -81,7 +82,7 @@ def main():
             check(box['y'] + box['height'] <= tabs['y'], 'the pill sits above the tab bar')
             with pg.expect_navigation(timeout=20000):
                 pill.click()
-            pg.goto(f'{URL}/#/plans')
+            pg.goto(f'{URL}/#/settings')
             pg.wait_for_selector('.app-version')
             check('9.9.9-b' in version_text(pg), 'tapping Update switched to the new version')
 

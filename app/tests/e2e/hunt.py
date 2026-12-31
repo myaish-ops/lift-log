@@ -2,6 +2,7 @@
 Prints one line per probe. Run with the build on :4184."""
 import json, os, re, sys, tempfile, datetime as dt
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib.util
 U = os.environ.get('LIFTLOG_URL', 'http://localhost:4184')
@@ -75,14 +76,14 @@ with sync_playwright() as p:
     wts = [r.split(',')[6] for r in csv.splitlines()[1:]]
     probe('spreadsheet weights have at most 2 decimals', all(len((x.split('.') + [''])[1]) <= 2 for x in wts), wts)
     # settings into a backup and back on a new phone
-    pg.goto(U + '/#/plans'); pg.get_by_role('radio', name='Pounds (lb)').click()
+    pg.goto(U + '/#/settings'); pg.get_by_role('radio', name='Pounds (lb)').click()
     pg.get_by_role('button', name='2.5 lb', exact=True).click(); pg.wait_for_timeout(300)
     pg.goto(U + '/#/account')
     with pg.expect_download() as d: pg.get_by_role('button', name=re.compile('backup', re.I)).first.click()
     bk = os.path.join(tempfile.mkdtemp(), 'b.json'); d.value.save_as(bk)
     c2, p2 = page(b); p2.goto(U + '/#/account'); p2.locator('input[type=file]').set_input_files(bk)
     p2.get_by_role('button', name='Restore', exact=True).click(); expect(p2.get_by_text('Restored')).to_be_visible()
-    p2.goto(U + '/#/plans'); expect(p2.get_by_role('radio', name='Pounds (lb)')).to_be_visible()
+    p2.goto(U + '/#/settings'); expect(p2.get_by_role('radio', name='Pounds (lb)')).to_be_visible()
     probe('a restored backup brings back lb and the unticked plate', p2.get_by_role('radio', name='Pounds (lb)').get_attribute('aria-checked') == 'true' and p2.get_by_role('button', name='2.5 lb', exact=True).get_attribute('aria-pressed') == 'false')
     c2.close()
     # link a lb lift to another: unit follows

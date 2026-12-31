@@ -14,11 +14,12 @@ import { MissedWorkout, BringHistory } from './screens/AddHistory.jsx';
 import { Recap } from './screens/Recap.jsx';
 import { SharedPlan } from './screens/SharedPlan.jsx';
 import { Help } from './screens/Help.jsx';
+import { Settings } from './screens/Settings.jsx';
 import { Icon } from './ui/Icon.jsx';
 import { updateReady, onUpdateReady, applyUpdate, BUSY_SCREENS } from './lib/updates.js';
 
 const TITLES = {
-  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account', exercise: 'Exercise', help: 'Help', shared: 'Shared plan', recap: 'Monthly recap', starters: 'Starter plans', missed: 'Missed workout', bring: 'Bring your history',
+  today: 'Today', history: 'History', progress: 'Progress', plans: 'Plans', log: 'Workout', summary: 'Summary', session: 'Session', plan: 'Plan', edit: 'Edit plan', import: 'Import', account: 'Account', exercise: 'Exercise', help: 'Help', shared: 'Shared plan', recap: 'Monthly recap', starters: 'Starter plans', missed: 'Missed workout', bring: 'Bring your history', settings: 'Settings',
 };
 
 // Screens with their own back button and text boxes or a workout in progress: no tab bar,
@@ -61,6 +62,7 @@ export function App() {
   else if (name === 'starters') screen = <Starters id={param} />;
   else if (name === 'missed') screen = <MissedWorkout />;
   else if (name === 'bring') screen = <BringHistory />;
+  else if (name === 'settings') screen = <Settings />;
   else if (name === 'help') screen = <Help />;
   else if (name === 'progress') screen = <Progress />;
   else if (name === 'exercise' && param) screen = <ExerciseProgress id={decodeURIComponent(param)} />;

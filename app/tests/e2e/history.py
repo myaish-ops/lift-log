@@ -9,6 +9,7 @@ Usage: python3 tests/e2e/history.py /tmp/olddist /tmp/newdist
 """
 import os, re, sys, shutil, threading, functools, http.server, socketserver
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 old_dir, new_dir = sys.argv[1], sys.argv[2]
 serve_dir = {'path': old_dir}

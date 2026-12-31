@@ -5,8 +5,6 @@ import { db, getMeta, setMeta, barWeights } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
 import { SharePlanButton } from './SharedPlan.jsx';
 import { lostLink, payloadIn } from '../lib/planLink.js';
-import { BarSettings } from '../ui/BarWeight.jsx';
-import { UnitSetting, PlateSettings } from '../ui/UnitSettings.jsx';
 import { useUnits } from '../data/units.js';
 import {
   listPlans, loadPlan, setActivePlan, deletePlan, savePlan, planToDraft, versionsOf,
@@ -23,10 +21,7 @@ import { AiImport } from './AiImport.jsx';
 import { saveFile, loadTemplate } from '../lib/saveFile.js';
 import { go, href } from '../router.js';
 import { AI_IMPORT_ENABLED } from '../config.js';
-import { ACCENTS, applyAccent } from '../lib/theme.js';
-import { checkForUpdates } from '../lib/updates.js';
 
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function Header({ kicker, title, back }) {
@@ -45,11 +40,7 @@ function Header({ kicker, title, back }) {
 
 export function Plans() {
   const plans = useLive(listPlans);
-  const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
-  const accent = useLive(async () => (await getMeta('accent')) ?? 'green');
-  const bars = useLive(barWeights);
-  const units = useUnits();
-  if (plans === undefined || weekStart === undefined || accent === undefined || bars === undefined || units === undefined) return <main class="screen" aria-busy="true" />;
+  if (plans === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
     <main class="screen">
@@ -93,6 +84,17 @@ export function Plans() {
         <Icon name="arrowRight" size={18} />
       </a>
 
+      <a class="card link-card row-between account-link" href={href('settings')}>
+        <div class="row-gap-12">
+          <Icon name="sliders" size={20} />
+          <div class="stack-1">
+            <div class="name">Settings</div>
+            <div class="muted small">Look, weights, plates and workout view</div>
+          </div>
+        </div>
+        <Icon name="arrowRight" size={18} />
+      </a>
+
       <a class="card link-card row-between account-link" href={href('account')}>
         <div class="row-gap-12">
           <Icon name="cloud" size={20} />
@@ -115,125 +117,10 @@ export function Plans() {
         <Icon name="arrowRight" size={18} />
       </a>
 
-      <section class="card stack-3">
-        <h2 class="h2">Settings</h2>
-        <label class="field">
-          <span class="field-label">Week starts on</span>
-          <select class="text-input" value={weekStart} onChange={(e) => setMeta('weekStart', Number(e.currentTarget.value))}>
-            {WEEKDAYS.map((d, i) => <option key={d} value={(i + 1) % 7}>{d}</option>)}
-          </select>
-          <span class="field-hint">Used for "This week" and weekly totals.</span>
-        </label>
-        <div class="field">
-          <span class="field-label" id="accent-label">Accent colour</span>
-          <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
-            {ACCENTS.map(([k, label, hex]) => (
-              <button
-                key={k}
-                type="button"
-                role="radio"
-                aria-checked={accent === k}
-                aria-label={label}
-                class={`swatch${accent === k ? ' on' : ''}`}
-                style={{ '--swatch': hex }}
-                onClick={() => { applyAccent(k); setMeta('accent', k); }}
-              >
-                {accent === k && <Icon name="check" size={16} strokeWidth={2.6} />}
-              </button>
-            ))}
-          </div>
-        </div>
-        <UnitSetting unit={units.app} />
-        <BarSettings weights={bars} unit={units.app} />
-        <PlateSettings app={units.app} />
-        <WorkoutAids />
-        <ShareName />
-        <AppVersion />
-      </section>
     </main>
   );
 }
 
-/** Device settings for workouts: screen on, and a sound and buzz when rest ends. */
-function WorkoutAids() {
-  const awake = useLive(async () => (await getMeta('keepAwake')) ?? true);
-  const sound = useLive(async () => (await getMeta('restSound')) ?? true);
-  if (awake === undefined || sound === undefined) return null;
-  return (
-    <fieldset class="field switches">
-      <legend class="field-label">During workouts</legend>
-      <label class="switch-row">
-        <span>Keep the screen on</span>
-        <input type="checkbox" role="switch" checked={awake} onChange={(e) => setMeta('keepAwake', e.currentTarget.checked)} />
-      </label>
-      <label class="switch-row">
-        <span>Sound and buzz when rest ends</span>
-        <input type="checkbox" role="switch" checked={sound} onChange={(e) => setMeta('restSound', e.currentTarget.checked)} />
-      </label>
-      <span class="field-hint">Buzzing works on Android. On iPhone, the sound needs the ringer on.</span>
-    </fieldset>
-  );
-}
-
-/** Optional name or @handle printed at the foot of share pictures. Saved when you leave the box. */
-function ShareName() {
-  const saved = useLive(async () => (await getMeta('shareName')) ?? '');
-  const [text, setText] = useState(null);
-  if (saved === undefined) return null;
-  const value = text ?? saved;
-  const save = () => {
-    const clean = value.trim().slice(0, 30);
-    if (clean !== saved) setMeta('shareName', clean);
-    setText(null);
-  };
-  return (
-    <label class="field">
-      <span class="field-label">Name on share pictures</span>
-      <input
-        class="text-input"
-        value={value}
-        maxLength={30}
-        placeholder="Optional, e.g. @yourhandle"
-        autocomplete="off"
-        onInput={(e) => setText(e.currentTarget.value)}
-        onBlur={save}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-      />
-      <span class="field-hint">Shown at the bottom of workout and progress pictures. Leave empty for none.</span>
-    </label>
-  );
-}
-
-const UPDATE_TEXT = {
-  checking: 'Checking…',
-  updating: 'Updating… the app will reopen in a moment.',
-  latest: 'You have the latest version.',
-  offline: 'You’re offline. Try again when you have signal.',
-  unavailable: 'Updates arrive on their own in this browser. Reload the page to get the newest version.',
-  error: 'Couldn’t check just now. Try again in a minute.',
-};
-
-function AppVersion() {
-  const [state, setState] = useState(null);
-  async function check() {
-    setState('checking');
-    setState(await checkForUpdates());
-  }
-  return (
-    <div class="app-version">
-      <div class="row-between">
-        <div>
-          <span class="field-label">App version</span>
-          <p class="muted small">Lift Log {__APP_VERSION__} · {__APP_BUILT__}</p>
-        </div>
-        <button type="button" class="btn-secondary" onClick={check} disabled={state === 'checking' || state === 'updating'}>
-          <Icon name="rotate" size={16} /> Check for updates
-        </button>
-      </div>
-      <p class="muted small" role="status">{state ? UPDATE_TEXT[state] : ''}</p>
-    </div>
-  );
-}
 
 // ---------- one plan ----------
 

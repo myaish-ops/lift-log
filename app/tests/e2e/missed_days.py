@@ -2,6 +2,7 @@
 The phone's clock is set, day by day. python3 tests/e2e/missed_days.py [shots dir]   (build on :4184)"""
 import os, re, sys
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from five import U, rows  # noqa: E402
 from fixtures import load_2027  # noqa: E402
@@ -16,7 +17,7 @@ with sync_playwright() as p:
     def day(d, hour=18):
         pg.clock.set_fixed_time(f'2027-01-{d:02d}T{hour:02d}:00:00+05:30'); pg.goto('about:blank'); pg.goto(U + '/#/today'); expect(pg.locator('.card-title.big')).to_be_visible(); pg.wait_for_timeout(200)
     title = lambda: pg.locator('.card-title.big').inner_text()
-    card = lambda: pg.locator('section.card', has=pg.locator('.card-title.big')).inner_text()
+    card = lambda: pg.locator('section.hero', has=pg.locator('.card-title.big')).inner_text()
     def shot(n):
         if SHOTS: pg.screenshot(path=f'{SHOTS}/{n}.png')
     def log(button='Start workout'):

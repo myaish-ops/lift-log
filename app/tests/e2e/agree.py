@@ -2,6 +2,7 @@
 python3 tests/e2e/agree.py   (build on :4184)"""
 import datetime as dt, json, os, re, subprocess, sys, tempfile
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA  # noqa: E402
 from five import rows, U  # noqa: E402

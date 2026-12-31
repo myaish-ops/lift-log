@@ -32,6 +32,10 @@ const PATHS = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
   cloud: 'M7 18h10a4 4 0 0 0 .6-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z',
+  sliders: 'M4 7h9M19 7h1M4 17h1M11 17h9',
+  focus: 'M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3M9 12h6',
+  minus: 'M5 12h14',
+  next: 'M9 6l6 6-6 6',
   flame: 'M12 3c1 3 4 4.5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z',
 };
 
@@ -44,6 +48,7 @@ const EXTRA = {
       <circle cx="12" cy="12" r="5" />
     </>
   ),
+  sliders: <><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></>,
   timer: <circle cx="12" cy="13" r="8" />,
   search: <circle cx="11" cy="11" r="6.5" />,
 };

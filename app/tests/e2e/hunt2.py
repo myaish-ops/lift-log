@@ -2,6 +2,7 @@
 and odd moments in a workout.   python3 tests/e2e/hunt2.py <live build dir> <new build dir>"""
 import os, re, sys, threading, http.server, socketserver, datetime as dt
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA  # noqa: E402
 OLD, NEW = sys.argv[1], sys.argv[2]
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     # ---- old and new versions on one account
     ca, a = phone(); cb, n = phone()
     plan(n, U2, 'Day 1:\nBarbell bench press 2x8\nLat pulldown 2x10', 'Mine'); sign_in(n, U2); sign_in(a, U1)
-    n.goto(U2 + '/#/plans'); n.get_by_role('radio', name='Pounds (lb)').click(); n.get_by_role('button', name='2.5 lb', exact=True).click(); n.wait_for_timeout(200)
+    n.goto(U2 + '/#/settings'); n.get_by_role('radio', name='Pounds (lb)').click(); n.get_by_role('button', name='2.5 lb', exact=True).click(); n.wait_for_timeout(200)
     n.goto(U2 + '/#/today'); n.get_by_role('button', name='Start workout').click(); n.wait_for_url('**/#/log/**')
     n.get_by_role('button', name=re.compile('Switch Lat pulldown to kg')).click()
     n.get_by_role('button', name=re.compile("I don't know")).click(); log(n, 'Barbell bench press', 1, 135, 8, 'pounds'); log(n, 'Lat pulldown', 1, 50, 10)

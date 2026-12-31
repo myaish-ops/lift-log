@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from fixtures import load_2027, pick_day
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 U = 'http://localhost:4184'
 TZ = 'Asia/Colombo'
@@ -237,12 +238,12 @@ with sync_playwright() as p:
     check(True, 'plan edited with the muscle picker, saved as version 2')
 
     # Week start: Sunday changes the week shown on Progress
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     pg.locator('select').first.select_option(label='Sunday')
     pg.goto(U + '/#/progress')
     rng = pg.locator('[aria-labelledby="week-h"] .muted').first.inner_text()
     check(rng.startswith('13 Dec'), f'week now starts on Sunday ({rng})')
-    pg.goto(U + '/#/plans'); pg.locator('select').first.select_option(label='Monday')
+    pg.goto(U + '/#/settings'); pg.locator('select').first.select_option(label='Monday')
 
     # Backup and spreadsheet
     pg.goto(U + '/#/account')

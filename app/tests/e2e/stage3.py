@@ -6,6 +6,7 @@ import os
 import sys
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 URL = os.environ.get('LIFTLOG_URL', 'http://localhost:4173')
 XLSX = sys.argv[1] if len(sys.argv) > 1 else None
@@ -155,7 +156,7 @@ def main():
         expect(pg.get_by_text('Bench press', exact=True)).to_be_visible()
 
         # 5. Week start.
-        pg.goto(f'{URL}/#/plans')
+        pg.goto(f'{URL}/#/settings')
         pg.get_by_label('Week starts on').select_option('Sunday')
         pg.goto(f'{URL}/#/today')
         first = pg.locator('.week-day').first.inner_text().strip()

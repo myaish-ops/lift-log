@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA  # noqa: E402
 
@@ -222,7 +223,7 @@ def main():
         shot(pg, 'done-mixed')
 
         # the whole app in lb
-        pg.goto(U + '/#/plans')
+        pg.goto(U + '/#/settings')
         seg(pg, 'Weights in', 'Pounds (lb)')
         expect(pg.get_by_text('Bar weights (lb)')).to_be_visible()
         check(pg.get_by_label('Barbell weight', exact=True).input_value() == '45', 'the 20 kg bar reads as a 45 lb bar')
@@ -290,7 +291,7 @@ def main():
         expect(pg.locator('.tile', has_text='Heaviest set')).to_contain_text('225 lb')
         check(True, "the lift's own page can switch too")
         shot(pg, 'exercise-lb')
-        pg.goto(U + '/#/plans')
+        pg.goto(U + '/#/settings')
         seg(pg, 'Weights in', 'Kilograms (kg)')
         expect(pg.get_by_label('Barbell weight', exact=True)).to_have_value('20')
         now = {x['id']: x['loadKg'] for x in rows(pg, 'sets')}
@@ -357,7 +358,7 @@ def main():
         if SHOTS:  # smallest phone, for the eye
             ctx, pg = open_page(b, 320, 568)
             restore(pg)
-            pg.goto(U + '/#/plans')
+            pg.goto(U + '/#/settings')
             seg(pg, 'Weights in', 'Pounds (lb)')
             shot(pg, 's-settings')
             pg.goto(U + f'/#/recap/{this}')

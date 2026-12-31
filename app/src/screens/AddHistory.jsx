@@ -166,7 +166,7 @@ export function BringHistory() {
         <section class="card card-accent stack-3" role="status">
           <div class="name">{done.added ? `${plural(done.added, 'workout')} added` : 'Nothing new to add'}</div>
           <p class="muted small">{done.added ? `${plural(done.sets, 'set')}. Your charts, records and grey hints use them from now on.` : 'Every workout in that file is already here.'}{done.added && done.alreadyHere ? ` ${plural(done.alreadyHere, 'workout')} already here, left as they were.` : ''}</p>
-          {done.inLb && <p class="small">Your file was in pounds, and the app shows kilograms. To see pounds, go to Plans and pick Pounds under Settings.</p>}
+          {done.inLb && <p class="small">Your file was in pounds, and the app shows kilograms. To see pounds, go to Settings and pick Pounds under Settings.</p>}
           <a class="btn-primary" href={href('history')}>See History</a>
         </section>
       )}

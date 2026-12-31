@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { loadActivePlan } from '../data/plans.js';
 import { startSession, completedSessions, inProgressSession, exposuresFor } from '../data/sessions.js';
@@ -10,6 +10,11 @@ import { isComparable, countedSets } from '../domain/sets.js';
 import { fmtW } from '../domain/units.js';
 import { loadUnits } from '../data/units.js';
 import { historyKey } from '../data/library.js';
+import { musclesFor } from '../data/progress.js';
+import { listCustomExercises } from '../data/plans.js';
+import { dayTitle } from '../domain/focus.js';
+import { cheersFor, pickCheer } from '../domain/cheers.js';
+import { DayBody } from '../ui/BodyMap.jsx';
 import { weekStartOf, addDays, dayOfWeek, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
 import { timeZone, getMeta, setMeta } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
@@ -86,11 +91,9 @@ export function Today() {
   const daySets = day.exercises.reduce((n, e) => n + e.sets, 0);
 
   return (
-    <main class="screen">
-      <Header />
+    <main class="screen today">
+      <Header quiet />
       <UnsavedPlan draft={draft} />
-      <RecapCard done={done} today={today} />
-      <BackupCard done={done} />
       {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
       {resume && (
@@ -101,13 +104,17 @@ export function Today() {
         </section>
       )}
 
-      <section class={`card${ask ? ' card-accent' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
-        <div class="row-between">
-          <div class="kicker row-gap"><Icon name="rotate" size={13} strokeWidth={2.2} />{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
-          <div class="muted small">{breakable(plan.name)}</div>
+      <section class={`hero${ask ? ' hero-ask' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
+        <div class="kicker">{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
+        <DayName name={day.name} />
+        <div class="hero-row">
+          <div class="hero-stats">
+            <div><span class="hero-num">{day.exercises.length}</span> <span class="muted small">{day.exercises.length === 1 ? 'exercise' : 'exercises'}</span></div>
+            <div><span class="hero-num">{daySets}</span> <span class="muted small">{daySets === 1 ? 'set' : 'sets'}</span></div>
+          </div>
+          <TodaysMuscles day={day} />
         </div>
-        <div class="card-title big">{breakable(day.name)}</div>
-        <div class="muted body">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {daySets} {daySets === 1 ? 'set' : 'sets'}</div>
+        {!ask && !resume && <Cheer day={day} done={done} today={today} weekStart={weekStartDay} />}
         {ask === 'missed' && <p class="body">You missed {WEEKDAY[missed.weekday]}'s workout. Do it now, or go on to {WEEKDAY[dayOfWeek(today)]}'s? You can still catch up on a free day.</p>}
         {ask === 'open' && <p class="body">Nothing planned today, and {WEEKDAY[missed.weekday]}'s workout is still open this week. Do it today?</p>}
         {!ask && picked === null && !resume && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one.</p>}
@@ -118,13 +125,11 @@ export function Today() {
           </div>
         )}
         {!resume && !ask && (
-          <button class="btn-primary" disabled={busy} onClick={start}>
+          <button class="btn-primary btn-big" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </button>
         )}
-        <button class="btn-secondary" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-          <Icon name="list" size={16} strokeWidth={2.2} />Pick another day
-        </button>
+        <button class="btn-ghost pick-day" aria-expanded={picking} onClick={() => setPicking(!picking)}>Pick another day</button>
         {picking && (
           <div class="choices" role="list">
             {plan.days.map((d) => (
@@ -142,6 +147,8 @@ export function Today() {
         )}
       </section>
 
+      <RecapCard done={done} today={today} />
+      <BackupCard done={done} />
       <ToBeat day={day} />
 
       <section class="card">
@@ -248,13 +255,50 @@ function Guide({ step }) {
   );
 }
 
-function Header() {
+function Header({ quiet = false }) {
   return (
-    <header class="stack-4">
-      <div class="kicker">{dateLabel.format(new Date())}</div>
-      <h1 class="title">Today</h1>
+    <header class="row-between today-head">
+      <div class="stack-4">
+        <div class="today-date">{dateLabel.format(new Date())}</div>
+        <h1 class={quiet ? 'sr-only' : 'title'}>Today</h1>
+      </div>
+      <a class="icon-btn" href={href('settings')} aria-label="Settings"><Icon name="sliders" size={20} /></a>
     </header>
   );
+}
+
+/** "Monday – Upper (upper chest + lats)" as one big word and a quiet line. The full name is still read out. */
+function DayName({ name }) {
+  const { title, sub } = dayTitle(name);
+  const size = title.length <= 9 ? 'xl' : title.length <= 18 ? 'l' : 'm';
+  if (title === name && !sub) return <h2 class={`card-title big hero-name ${size}`}>{breakable(name)}</h2>;
+  return (
+    <div class="stack-1">
+      <h2 class={`card-title big hero-name ${size}`}><span class="sr-only">{name}</span><span aria-hidden="true">{breakable(title)}</span></h2>
+      {sub && <div class="hero-sub" aria-hidden="true">{breakable(sub)}</div>}
+    </div>
+  );
+}
+
+function TodaysMuscles({ day }) {
+  const custom = useLive(listCustomExercises, []);
+  if (!custom) return <div class="day-body" />;
+  const roles = {};
+  for (const ex of day.exercises) for (const { muscle, role } of musclesFor(historyKey(ex), custom)) if (roles[muscle] !== 'primary') roles[muscle] = role;
+  return <DayBody roles={roles} />;
+}
+
+/** One true line from their own workouts. Never the same one twice in a month. */
+function Cheer({ day, done, today, weekStart }) {
+  const line = useLive(async () => {
+    const units = await loadUnits();
+    const lifts = [];
+    for (const ex of day.exercises) lifts.push({ name: ex.name, key: historyKey(ex), kind: ex.kind, unit: units.of(historyKey(ex)), history: await exposuresFor(ex) });
+    return pickCheer(cheersFor({ today, dates: done.map((s) => s.localDate), lifts, weekStart }), await getMeta('cheers'), today, day.id);
+  }, [day.id, done.length, today]);
+  // Remembered after it's on screen, outside the live query.
+  useEffect(() => { if (line?.memory) setMeta('cheers', line.memory); }, [line?.line?.id]);
+  return line?.line ? <p class="cheer">{line.line.text}</p> : null;
 }
 
 function ToBeat({ day }) {

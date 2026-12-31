@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA  # noqa: E402
 
@@ -120,7 +121,7 @@ with sync_playwright() as p:
     check(guide.count() == 0, 'the guide is gone after the first finished workout')
 
     # ---- switches off: no buzz, no lock
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     pg.get_by_role('switch', name='Keep the screen on').uncheck()
     pg.get_by_role('switch', name='Sound and buzz when rest ends').uncheck()
     pg.wait_for_timeout(200)
@@ -261,7 +262,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Discard this workout').click()
     pg.get_by_role('button', name='Discard', exact=True).click()
     pg.wait_for_url('**/#/today')
-    pg.goto(U + '/#/plans')
+    pg.goto(U + '/#/settings')
     expect(pg.get_by_label('EZ bar weight')).to_have_value('8.5')
     expect(pg.get_by_label('Trap bar weight')).to_have_value('25')
     pg.get_by_label('EZ bar weight').fill(''); pg.get_by_label('EZ bar weight').press('Enter')
@@ -297,7 +298,7 @@ with sync_playwright() as p:
         pg.goto(U + f'/#/summary/{sid}')
         expect(pg.locator('#headline')).to_be_visible()
         shot(pg, 's-done')
-        pg.goto(U + '/#/plans')
+        pg.goto(U + '/#/settings')
         expect(pg.locator('.app-version')).to_be_visible()
         shot(pg, 's-plans')
         ctx.close()

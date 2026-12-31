@@ -57,3 +57,20 @@ export function BodyMap({ mode, values, label, names = ['Main', 'Helps'] }) {
     </figure>
   );
 }
+
+/** Today's muscles, small and quiet: main ones bright, helpers softer. No legend, nothing to tap. */
+export function DayBody({ roles }) {
+  const worked = Object.keys(roles).filter((m) => MUSCLES[m]);
+  if (!worked.length) return null;
+  const main = worked.filter((m) => roles[m] === 'primary');
+  return (
+    <div class="day-body" role="img" aria-label={`Today's muscles: ${(main.length ? main : worked).map((m) => MUSCLES[m].toLowerCase()).join(', ')}`}>
+      {[FRONT, BACK].map((map, k) => (
+        <svg key={k} viewBox="6 2 88 204" aria-hidden="true">
+          <g class="body-base">{BASE.map((s, i) => <Shape key={i} s={s} />)}</g>
+          {Object.entries(map).map(([m, shapes]) => <g key={m} class={`day-${roles[m] ?? 'rest'}`}>{shapes.map((s, i) => <Shape key={i} s={s} />)}</g>)}
+        </svg>
+      ))}
+    </div>
+  );
+}

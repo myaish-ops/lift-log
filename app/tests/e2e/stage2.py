@@ -2,6 +2,7 @@
 # Run: npm run build && npx vite preview --port 4173, then python3 tests/e2e/stage2.py
 import re, sys
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import load_2027, pick_day
