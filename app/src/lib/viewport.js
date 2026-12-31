@@ -22,6 +22,8 @@ export function startViewportFit(app = document.getElementById('app')) {
     if (!typing() && (window.scrollY !== 0 || window.scrollX !== 0)) window.scrollTo(0, 0);
     if (!vv) return;
     const full = !keyboardUp() || vv.scale > 1.01 || (Math.abs(vv.height - window.innerHeight) < 1 && vv.offsetTop === 0);
+    // Screens with little room (Focus) show only what you're typing into while the keyboard is up.
+    document.documentElement.classList.toggle('kb', !full);
     if (full) {
       // Nothing covering the page: the plain full-screen frame from the stylesheet.
       app.style.removeProperty('top');

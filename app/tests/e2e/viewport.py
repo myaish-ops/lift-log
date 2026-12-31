@@ -57,6 +57,16 @@ with sync_playwright() as p:
     bar = pg.evaluate("() => Math.round(document.querySelector('.save-bar').getBoundingClientRect().bottom)")
     check(abs(bar - bar_before) <= 1, f'Save bar back where it was before typing ({bar_before} → {bar})')
 
+    # Focus: the box being typed in is never behind the button (his iPhone: 371 px left with the keypad open)
+    pg2 = b.new_context(viewport={'width': 390, 'height': 645}, service_workers='block'); pg2.add_init_script(FAKE_VV); f = pg2.new_page(); f.set_default_timeout(8000); f.on('pageerror', lambda e: errors.append(str(e)))
+    f.goto(U + '/?demo'); f.locator('.hero-name').wait_for(); ask = f.locator('.hero-ask .btn-secondary'); ask.first.click() if ask.count() else None; f.get_by_role('button', name='Start workout').click(); f.locator('.steppers').wait_for()
+    for left in (371, 330):
+        for label in ('weight in', 'reps'):
+            i = f.locator(f'.steppers input[aria-label*="{label}"]'); i.focus(); f.evaluate(f'() => window.__vv({left}, 0)'); f.wait_for_timeout(200)
+            r = i.bounding_box(); c = f.locator('.focus-cta').bounding_box(); check(r['y'] >= 0 and r['y'] + r['height'] <= c['y'] + 1 and c['y'] + c['height'] <= left + 1, f'Focus, {left} px left: {label} box and button both in view')
+        os.path.isdir('/tmp/look') and f.screenshot(path=f'/tmp/look/kb-{left}.png')
+    f.evaluate('() => { document.activeElement.blur(); window.__vv(645, 0); }'); f.wait_for_timeout(600); expect(f.locator('.focus-head')).to_be_visible(); check(True, 'everything is back once the keyboard closes'); pg2.close()
+
     # While typing, the page is left alone (iOS needs to keep the box in view).
     pg.get_by_role('textbox', name='Plan name').focus()
     pg.evaluate('() => window.scrollTo(0, 80)')

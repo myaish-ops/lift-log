@@ -819,6 +819,10 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 /* Sample mode, test site only. */
 .demo-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; }
 .demo-bar button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 700; }
+/* Keyboard up: about 330 px is left, so only the name, the message, the two boxes and the button stay. */
+.kb:has(.focus-page) .demo-bar, .kb .focus-head, .kb .focus-step, .kb .focus-sub, .kb .focus-note, .kb .focus-ex > .past, .kb .focus-now > :is(.pills, .focus-plates), .kb .focus-now .feel-row, .kb .focus-say > .coach-undo { display: none; }
+.kb .focus-title { justify-content: center; } .kb .focus-now { gap: 12px; } .kb .focus-ex { gap: 6px; }
+
 /* With the browser's bars showing: Today drops a little height so it still fits. */
 @media (max-height: 700px) {
   .focus-now { gap: 16px; } .today .hero:not(.hero-ask) .hero-top { flex-basis: 124px; } .day-body svg { width: 44px; height: 121px; } .opt-row { min-height: 47px; }
