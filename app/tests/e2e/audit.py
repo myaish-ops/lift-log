@@ -39,6 +39,7 @@ PROBE = r"""() => {
   for (const e of document.querySelectorAll('#app button, #app .tile-num, #app .name, #app .title, #app .card-title, #app h1, #app h2')) {
     if (!vis(e)) continue;
     const s = getComputedStyle(e);
+    if (e.classList.contains('ripple')) continue; // the press effect is cut off by the button on purpose
     if ((s.overflow === 'hidden' || s.textOverflow === 'ellipsis') && e.scrollWidth > e.clientWidth + 1) out.clipped.push(desc(e));
   }
   // Text running past the edge of its card (its own box can be narrower than the words in it).
@@ -66,7 +67,7 @@ PROBE = r"""() => {
   // Text spilling out of its button (runs into the next one).
   for (const e of document.querySelectorAll('#app button, #app a.btn-primary, #app a.btn-secondary')) {
     if (!vis(e)) continue;
-    if (e.scrollWidth > e.clientWidth + 2) out.clipped.push(desc(e) + ` text ${e.scrollWidth}px in ${e.clientWidth}px`);
+    if (!e.classList.contains('ripple') && e.scrollWidth > e.clientWidth + 2) out.clipped.push(desc(e) + ` text ${e.scrollWidth}px in ${e.clientWidth}px`);
   }
   return out;
 }"""

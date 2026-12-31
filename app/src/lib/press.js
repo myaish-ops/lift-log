@@ -1,5 +1,5 @@
 // A soft ripple from where a button is touched. The styles do the rest (and nothing with Reduce Motion).
-const RIPPLE = '.btn-primary, .btn-secondary, .feel, .rest-pick, .stepper > button:not(.stepper-name), .look, .choice';
+const RIPPLE = '.btn-primary, .btn-secondary, .feel, .rest-pick, .stepper > button:not(.stepper-name), .look';
 
 export function startPressEffects(doc = document) {
   doc.addEventListener('pointerdown', (e) => {

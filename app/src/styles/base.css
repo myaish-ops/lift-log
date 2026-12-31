@@ -498,7 +498,7 @@ label.btn-small { display: inline-flex; align-items: center; justify-content: ce
 
 /* Accent colour swatches */
 .swatches { display: grid; grid-template-columns: repeat(6, 44px); justify-content: space-between; gap: 8px; }
-@media (max-width: 350px) { .swatches { grid-template-columns: repeat(3, 44px); } .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 350px) { .swatches { grid-template-columns: repeat(3, 44px); } }
 .swatch {
   width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; background: var(--swatch);
   color: var(--accent-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
@@ -830,6 +830,7 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 
 /* ---------- Look picker ---------- */
 .looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 350px) { .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .look { min-width: 0; padding: 4px; border: 2px solid var(--line); border-radius: var(--radius-m); background: none; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .look.on { border-color: var(--accent); } .look-name { padding-bottom: 3px; }
 .look-pic { width: 100%; height: 72px; border-radius: 9px; padding: 9px 8px; display: flex; flex-direction: column; gap: 6px; background: var(--p-bg); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.25); }
@@ -842,8 +843,8 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 /* ---------- Press effects ---------- */
 button, .btn-primary, .btn-secondary, a.icon-btn, .link-card { -webkit-tap-highlight-color: transparent; }
 .btn-primary:not(:disabled) { background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 60%); }
-.btn-primary, .btn-secondary, .feel, .rest-pick, .stepper > button:not(.stepper-name), .look, .choice { position: relative; overflow: hidden; }
-.btn-primary::after, .btn-secondary::after, .feel::after, .rest-pick::after, .stepper > button:not(.stepper-name)::after, .look::after, .choice::after {
+.btn-primary, .btn-secondary, .feel, .rest-pick, .stepper > button:not(.stepper-name), .look { position: relative; overflow: hidden; }
+.btn-primary::after, .btn-secondary::after, .feel::after, .rest-pick::after, .stepper > button:not(.stepper-name)::after, .look::after {
   content: ''; position: absolute; left: var(--rx, 50%); top: var(--ry, 50%); width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: currentColor; opacity: 0; pointer-events: none;
 }
 .opt-row:active:not(:disabled), .settings-link:active { background: var(--surface-2); border-radius: var(--radius-s); }
