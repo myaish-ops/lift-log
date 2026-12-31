@@ -2,6 +2,7 @@
 // phone so the app opens in the right colours straight away.
 import { liveQuery } from 'dexie';
 import { getMeta, setMeta } from '../data/db.js';
+import { DEMO } from './demo.js';
 
 /** key, name, its own colour, the browser bar's colour */
 export const LOOKS = [
@@ -19,8 +20,9 @@ export const ACCENTS = [
   ['pink', 'Pink', '#ff9fcb', '#b0286b'],
   ['gold', 'Gold', '#ffcf5c', '#855c00'],
 ];
-const LOCAL = 'liftlog-accent';
-const LOCAL_LOOK = 'liftlog-look';
+// The sample keeps its own, so colours tried there never follow you out.
+const LOCAL = DEMO ? 'liftlog-accent-demo' : 'liftlog-accent';
+const LOCAL_LOOK = DEMO ? 'liftlog-look-demo' : 'liftlog-look';
 
 const remember = (key, v) => { try { localStorage.setItem(key, v); } catch { /* private mode */ } };
 
@@ -49,6 +51,6 @@ export async function pickLook(name) {
 
 export function startTheme() {
   try { applyLook(localStorage.getItem(LOCAL_LOOK)); applyAccent(localStorage.getItem(LOCAL)); } catch { /* private mode */ }
-  liveQuery(() => getMeta('accent')).subscribe({ next: (v) => { if (v) applyAccent(v); }, error: () => {} });
-  liveQuery(() => getMeta('look')).subscribe({ next: (v) => { if (v) applyLook(v); }, error: () => {} });
+  liveQuery(() => getMeta('accent')).subscribe({ next: (v) => applyAccent(v ?? 'green'), error: () => {} });
+  liveQuery(() => getMeta('look')).subscribe({ next: (v) => applyLook(v ?? 'dark'), error: () => {} });
 }

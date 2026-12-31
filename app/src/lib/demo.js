@@ -28,6 +28,6 @@ export async function exitDemo() {
   if (!DEMO) return;
   const { db } = await import('../data/db.js');
   await db.delete();
-  try { localStorage.removeItem(FLAG); } catch { /* already off */ }
+  try { for (const k of [FLAG, 'liftlog-accent-demo', 'liftlog-look-demo']) localStorage.removeItem(k); } catch { /* already off */ }
   reopen();
 }

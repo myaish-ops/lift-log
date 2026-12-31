@@ -24,7 +24,7 @@ export function setText(kind, s, unit = 'kg') {
  * The numbers to put in the boxes for one working set, before anything is typed.
  * @param {{ kind: string, unit?: string, target?: object, last?: object|null, hint?: {loadKg: number, reps: number}|null,
  *   step?: object|null, planKg?: number|null, prev?: object|null, prevAim?: object|null }} o
- *   last: this set last time. hint: what-to-beat's numbers. prev: the working set just done today. prevAim: what it aimed for.
+ *   last: this set last time. hint: what-to-beat's numbers. prev: the working set just done today. prevAim: what it would have been going by last time alone, so a change of weight lasts for every set after it.
  * @returns {{ loadKg: number|null, reps?: number|null, durationS?: number|null, distanceM?: number|null }}
  */
 export function aimFor({ kind, unit = 'kg', target = null, last = null, hint = null, step = null, planKg = null, prev = null, prevAim = null }) {

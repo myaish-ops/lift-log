@@ -76,3 +76,14 @@ test('motivating lines are true, and never repeat within a month', () => {
   assert.equal(cheersFor({ today: '2027-01-04', dates: [], lifts: [] })[0].kind, 'first');
   assert.deepEqual(cheersFor({ today: '2027-01-04', dates: ['2027-01-03'], lifts: [] }), [], 'nothing real to say: nothing');
 });
+
+test('going heavier than last time lasts for every set after it, and going back does too', () => {
+  const last = [{ loadKg: 77.5, reps: 8 }, { loadKg: 77.5, reps: 8 }, { loadKg: 77.5, reps: 7 }, { loadKg: 77.5, reps: 7 }];
+  const target = { kind: 'reps', min: 8, max: 10 };
+  const plan = (i) => aimFor({ kind: 'weighted', target, last: last[i] });
+  const next = (i, prev) => aimFor({ kind: 'weighted', target, last: last[i], prev, prevAim: plan(i - 1) }).loadKg;
+  assert.equal(next(1, { loadKg: 80, reps: 8 }), 80);
+  assert.equal(next(2, { loadKg: 80, reps: 8 }), 80); // the set before followed the new weight: still not a reason to drop
+  assert.equal(next(3, { loadKg: 80, reps: 8 }), 80);
+  assert.equal(next(3, { loadKg: 77.5, reps: 8 }), 77.5);
+});

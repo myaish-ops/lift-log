@@ -781,7 +781,7 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 .did { gap: 12px; }
 .focus-set-name { font-size: 18px; font-weight: 700; }
 .did-line { font-size: 16px; font-weight: 700; } .did-line.same { color: var(--text-muted); }
-.coach { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); opacity: 0.86; }
+.coach { margin: 0; font-size: 15px; line-height: 1.45; color: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .coach-undo { min-height: 32px; margin-left: 6px; padding: 0 4px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
 .feel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
 .feel { min-height: 44px; border-radius: 22px; border: 0; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; }

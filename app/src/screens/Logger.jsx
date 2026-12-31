@@ -657,17 +657,17 @@ const better = (kind, x, y) => { const c = compareLoad(kind, x.loadKg ?? 0, y.lo
 function aimsFor({ ex, rows, lastWorking, hint, steps, unit }) {
   const out = new Map();
   let prev = null;
+  let prevPlan = null; // what the set before was meant to be, before anything was done today
   for (const { set, workingIndex: i } of rows) {
     if (i === null) {
       out.set(set.id, { loadKg: set.kind === 'drop' ? prev?.loadKg ?? null : null, reps: null });
       continue;
     }
-    const aim = aimFor({
+    const about = {
       kind: ex.kind, unit, target: ex.target, last: lastWorking[i] ?? null, hint: hint?.sets?.[i] ?? null, step: steps?.[i] ?? null, planKg: ex.stepLoads?.[i] ?? null,
-      prev, prevAim: prev ? out.get(prev.id) : null,
-    });
-    out.set(set.id, aim);
-    if (set.completed) prev = set;
+    };
+    out.set(set.id, aimFor({ ...about, prev, prevAim: prevPlan }));
+    if (set.completed) { prev = set; prevPlan = aimFor(about); }
   }
   return out;
 }
@@ -691,7 +691,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
   const later = [...all.slice(at + 1), ...all.slice(0, at)].filter(open);
   // A swipe goes to the exercise before or after. Not from the edge (that's the phone's own "back") or a box.
   const touch = useRef(null);
-  const begin = (e) => { const t = e.touches[0]; touch.current = e.touches.length === 1 && t.clientX > 28 && t.clientX < window.innerWidth - 28 && !e.target.closest('input, .bar-chips, [role="dialog"]') ? [t.clientX, t.clientY] : null; };
+  const begin = (e) => { const t = e.touches[0]; touch.current = e.touches.length === 1 && t.clientX > 28 && t.clientX < window.innerWidth - 28 && !e.target.closest('input, .stepper button, .bar-chips, [role="dialog"]') ? [t.clientX, t.clientY] : null; };
   const end = (e) => {
     if (!touch.current) return;
     const dx = e.changedTouches[0].clientX - touch.current[0];
