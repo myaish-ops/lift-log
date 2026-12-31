@@ -153,7 +153,7 @@ const toBlob = (c) => new Promise((res) => c.toBlob(res, 'image/png'));
  */
 export async function drawWorkoutCard(w) {
   await document.fonts?.ready;
-  const accent = css('--accent', '#7ee2a8');
+  const accent = css('--accent-vivid', '#7ee2a8');
   const [c, g] = canvas(accent);
   brand(g, accent);
 
@@ -346,7 +346,7 @@ export function milestoneOf(points, unit, lowerIsBetter = false) {
  */
 export async function drawLiftCard(l) {
   await document.fonts?.ready;
-  const accent = css('--accent', '#7ee2a8');
+  const accent = css('--accent-vivid', '#7ee2a8');
   const [c, g] = canvas(accent);
   brand(g, accent);
   const pts = l.points;
@@ -537,7 +537,7 @@ function panel(g, y, h) {
  */
 export async function drawRecapCard(m) {
   await document.fonts?.ready;
-  const accent = css('--accent', '#7ee2a8');
+  const accent = css('--accent-vivid', '#7ee2a8');
   const [c, g] = canvas(accent);
   brand(g, accent);
 

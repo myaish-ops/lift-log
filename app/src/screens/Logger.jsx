@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { nudge } from '../lib/press.js';
 import { useLive } from '../lib/useLive.js';
 import { db, getMeta, setMeta, barWeights, gymPlates } from '../data/db.js';
 import { BarAsk } from '../ui/BarWeight.jsx';
@@ -638,6 +639,8 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
 
 // The next button appears where the last one was: a double tap must not log the next set or finish early.
 let lastTap = -1e9;
+/** How long the finished exercise stays before the next one comes. */
+const MOVE_ON_MS = 6000;
 const tooSoon = () => performance.now() - lastTap < 600;
 const tapped = () => { lastTap = performance.now(); };
 
@@ -678,7 +681,8 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
   const after = all[at + 1];
   const ticked = (e) => e.sets.filter((s) => s.completed && s.kind === 'working').length;
   // A set is done: in a superset, on to the partner whose turn it is.
-  const onDone = () => {
+  const onDone = (set, label) => {
+    setSaved({ id: set.id, exId: ex.id, label: block.group ? `${ex.name}, ${label.toLowerCase()}` : label, at: Date.now() });
     if (!block.group) return;
     const order = [...block.items.slice(inBlock + 1), ...block.items.slice(0, inBlock)].filter(open);
     const next = order.find((x) => ticked(x) <= ticked(ex) + 1) ?? null; // ex as it was before this set
@@ -698,6 +702,12 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
     if (to) show(to);
   };
   const [options, setOptions] = useState(false);
+  const [saved, setSaved] = useState(null);
+  useEffect(() => { if (!saved) return undefined; const t = setTimeout(() => setSaved(null), 5000); return () => clearTimeout(t); }, [saved]);
+  const undo = async () => { const was = saved; setSaved(null); const e = all.find((x) => x.id === was.exId); if (e && e.id !== ex.id) show(e); await uncompleteSet(was.id); await setMeta('rest', null); };
+  const auto = useLive(async () => (await getMeta('autoNext')) ?? true, []);
+  // The next exercise outside this superset, so its machine can be grabbed early.
+  const upNext = later.find((e) => !block.items.some((x) => x.id === e.id)) ?? null;
   return (
     <div class="focus-page" onTouchStart={begin} onTouchEnd={end}>
       <header class="focus-head">
@@ -711,7 +721,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
       </header>
       <FocusExercise
         key={ex.id} {...cardProps(ex, block)} noRest={!!block.group && inBlock < block.items.length - 1} options={options} closeOptions={() => setOptions(false)}
-        onDone={onDone} later={later} show={show} live={live} finish={finish} onAdd={onAdd} onList={onList} onDiscard={onDiscard}
+        onDone={onDone} saved={saved} undo={undo} auto={auto === true && live} upNext={upNext} later={later} show={show} live={live} finish={finish} onAdd={onAdd} onList={onList} onDiscard={onDiscard}
         before={before} after={after} finishText={finishText}
       />
     </div>
@@ -722,7 +732,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
 const shortSet = (kind, s, unit) => (isReps(kind) ? (kind === 'bodyweight' && !(s.loadKg > 0) ? `× ${s.reps}` : `${fmtW(s.loadKg, unit)} × ${s.reps}`) : setText(kind, s, unit));
 
 function FocusExercise(props) {
-  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, onList, onDiscard, before, after, finishText } = props;
+  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, onList, onDiscard, before, after, finishText, saved, undo, auto, upNext } = props;
   const m = modelOf(props);
   const { lastWorking, steps, rows, aims, rest, planRest, anyDone, barType, bar, owned, each, other, warm } = m;
   const [felt, setFelt] = useState(null); // { id: the set it's about, feel, text }
@@ -741,7 +751,7 @@ function FocusExercise(props) {
   const next = current && current.workingIndex !== null ? current : null;
   const said = felt && did && felt.id === did.set.id ? felt : null;
   const asking = !!(did && next && isReps(ex.kind) && !steps && live && !said);
-  const result = isBest ? <div class="did-line up">New best: {setText(ex.kind, did.set, unit)}!</div> : vs && <div class={`did-line ${vs.tone}`}>{vs.text}</div>;
+  const result = isBest ? <div key={did.set.id} class={`did-line best${saved?.id === did.set.id ? ' fresh' : ''}`}><span class="burst" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ '--i': i }} />)}</span>New best: {setText(ex.kind, did.set, unit)}!</div> : vs && <div class={`did-line ${vs.tone}`}>{vs.text}</div>;
   const feel = async (f) => {
     const n = afterFeel(f, { kind: ex.kind, unit, target: ex.target, done: did.set, aim: aims.get(next.set.id), last: lastWorking[next.workingIndex] ?? null });
     setFelt({ id: did.set.id, feel: f, text: n.text });
@@ -749,6 +759,30 @@ function FocusExercise(props) {
   };
   const flip = () => { saveTyping(); setExerciseUnit(ex.historyKey, other); };
   const name = (r) => (r.set.kind === 'warmup' ? 'Warm-up' : r.set.kind === 'drop' ? 'Drop set' : `Set ${r.label}`);
+  // The last set was just done: on to the next exercise after a few seconds, unless they stay.
+  const [leaving, setLeaving] = useState(false);
+  const seen = useRef(current ? null : saved?.id ?? null); // coming back to a finished exercise doesn't start it
+  const target = later[0] ?? null;
+  useEffect(() => {
+    if (current) { setLeaving(false); return; }
+    if (!saved || saved.exId !== ex.id || seen.current === saved.at || seen.current === saved.id) return;
+    seen.current = saved.at;
+    if (auto && target) setLeaving(true);
+  }, [!!current, saved?.at]);
+  useEffect(() => { if (options || past || swapping) setLeaving(false); }, [options, past, swapping]);
+  useEffect(() => {
+    if (!leaving || !target) return undefined;
+    const t = setTimeout(() => show(target), MOVE_ON_MS);
+    return () => clearTimeout(t);
+  }, [leaving, target?.id]);
+  const left = working.filter((x) => !x.set.completed).length;
+  const slot = (
+    <div class="focus-slot">
+      {saved ? <><span role="status">{saved.label} saved</span><button type="button" class="slot-btn" onClick={undo}>Undo</button></>
+        : current && left <= 2 && upNext ? <span>Up next: {upNext.name}</span> : null}
+    </div>
+  );
+  const fresh = did && saved?.id === did.set.id;
   const onward = () => { if (tooSoon()) return; tapped(); if (later[0]) show(later[0]); else finish(); };
   // The plates for the weight in the box, which may only be the aim so far.
   const boxKg = barType && next ? next.set.loadKg ?? aims.get(next.set.id)?.loadKg ?? null : null;
@@ -806,7 +840,7 @@ function FocusExercise(props) {
         <FocusSet
           key={current.set.id} set={current.set} label={current.label} name={name(current)} kind={ex.kind} unit={unit} each={each} flip={flip}
           last={current.workingIndex !== null ? lastWorking[current.workingIndex] ?? null : null} aim={aims.get(current.set.id)}
-          rest={current.set.kind === 'warmup' ? (noRest ? 0 : 60) : rest} onDone={onDone} above={<>
+          rest={current.set.kind === 'warmup' ? (noRest ? 0 : 60) : rest} onDone={onDone} slot={slot} fresh={!!fresh} above={<>
             <Pills kind={ex.kind} rows={rows} current={current} name={name} unit={unit} />
             {asking ? (
               <div class="did" role="status">
@@ -838,7 +872,8 @@ function FocusExercise(props) {
             <div class="focus-say"><div class="focus-set-name">All {working.length} {working.length === 1 ? 'set' : 'sets'} done</div>{result}</div>
           </div>
           <div class="focus-cta">
-            <button type="button" class="btn-primary btn-big" onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : live ? 'Finish workout' : 'Save workout'}</span></button>
+            {leaving ? <div class="focus-slot"><span role="status">Moving on in a moment</span><button type="button" class="slot-btn" onClick={() => setLeaving(false)}>Stay here</button></div> : slot}
+            <button type="button" class={`btn-primary btn-big${leaving ? ' leaving' : ''}`} style={{ '--move-on': `${MOVE_ON_MS}ms` }} onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : live ? 'Finish workout' : 'Save workout'}</span></button>
           </div>
         </>
       )}
@@ -866,7 +901,7 @@ function Pills({ kind, rows, current, name, unit }) {
   );
 }
 
-function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, onDone, live, above, under: below }) {
+function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, onDone, slot, fresh, above, under: below }) {
   const { a, b, ta, tb, setTa, setTb, msg, note, read, typing, save, tick } = useSet({ set, kind, last, rest, unit });
   const [busy, setBusy] = useState(false);
   // Empty boxes start with the aim, ready to change. After the hook's own reset, so it can't be wiped.
@@ -875,20 +910,54 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
   }, [set.id, set[a], aim?.[a], unit]);
   useLayoutEffect(() => { if (set[b] === null && aim?.[b]) setTb(toText(b, aim[b])); }, [set.id, set[b], aim?.[b]]);
 
-  const bump = (field, text, setText_, dir) => {
-    const r = read(field, text);
-    const now = r.ok && r.value !== null ? r.value : 0;
-    const to = field === 'loadKg' ? stepWeight(now, unit, dir) : field === 'durationS' ? Math.max(15, now + dir * (now + dir < 120 ? 15 : 60)) : field === 'distanceM' ? Math.max(0, now + dir * 5) : Math.max(1, now + dir);
+  // What the boxes say right now, so holding a button can step many times between two redraws.
+  const now = useRef({});
+  now.current = { [a]: ta, [b]: tb };
+  const step = (field, setText_, dir, el) => {
+    const r = read(field, now.current[field]);
+    const was = r.ok && r.value !== null ? r.value : 0;
+    const to = field === 'loadKg' ? stepWeight(was, unit, dir) : field === 'durationS' ? Math.max(15, was + dir * (was + dir < 120 ? 15 : 60)) : field === 'distanceM' ? Math.max(0, was + dir * 5) : Math.max(1, was + dir);
     const t = toText(field, to, unit);
+    if (t === now.current[field]) return;
+    now.current[field] = t;
     setText_(t);
-    save(field, t);
+    nudge(el, dir);
   };
+  // A tap is one step. Holding keeps stepping, faster after a moment; it saves when let go.
+  const hold = useRef(null);
+  const letGo = (field) => {
+    const h = hold.current;
+    if (!h) return;
+    clearTimeout(h.timer);
+    hold.current = null;
+    if (h.steps) { save(field, now.current[field]); lastHold.current = performance.now(); }
+  };
+  const lastHold = useRef(-1e9);
+  useEffect(() => () => clearTimeout(hold.current?.timer), []);
+  const press = (field, setText_, dir) => ({
+    onPointerDown: (e) => {
+      if (e.button) return;
+      clearTimeout(hold.current?.timer);
+      const el = e.currentTarget.parentElement.querySelector('input');
+      const h = { steps: 0, timer: 0 };
+      hold.current = h;
+      const again = () => { h.steps += 1; step(field, setText_, dir, el); h.timer = setTimeout(again, h.steps > 8 ? 70 : 140); };
+      h.timer = setTimeout(again, 420);
+    },
+    onPointerUp: () => letGo(field), onPointerCancel: () => letGo(field), onPointerLeave: () => letGo(field),
+    onContextMenu: (e) => e.preventDefault(),
+    onClick: (e) => {
+      if (performance.now() - lastHold.current < 400) return; // the click that ends a hold
+      step(field, setText_, dir, e.currentTarget.parentElement.querySelector('input'));
+      save(field, now.current[field]);
+    },
+  });
   const doneIt = async () => {
     if (busy || tooSoon()) return;
     if ((kind === 'weighted' || kind === 'assisted') && ta.trim() === '') { note('tick', 'Add the weight first. Just your body? Enter 0.'); return; }
     saveTyping();
     setBusy(true);
-    try { if (await tick()) { tapped(); if (set.kind === 'working') onDone(); } } finally { setBusy(false); }
+    try { if (await tick()) { tapped(); if (set.kind === 'working') onDone(set, name); } } finally { setBusy(false); }
   };
   const weightName = unit === 'lb' ? 'weight in pounds' : 'weight in kilograms';
   const names = { loadKg: each ? `${weightName}, each dumbbell` : weightName, reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
@@ -898,7 +967,7 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
   const box = (field, text, setText_, mode, side) => (
     <div class="stepper">
       {side}
-      <button type="button" aria-label={words[field][0]} onClick={() => bump(field, text, setText_, -1)}><Icon name="minus" size={18} strokeWidth={2.4} /></button>
+      <button type="button" aria-label={words[field][0]} {...press(field, setText_, -1)}><Icon name="minus" size={18} strokeWidth={2.4} /></button>
       <div class="stepper-mid" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector('input').focus(); }}>
         <input
           class="step-num" style={{ width: `${Math.max(text.replace(/[.,]/g, '').length + (/[.,]/.test(text) ? 0.55 : 0), 1) + 0.2}ch` }} inputmode={mode} aria-label={`Set ${label} ${names[field]}`} value={text} placeholder="–"
@@ -906,7 +975,7 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
           onInput={(e) => typing(field, e.currentTarget.value, setText_)} onBlur={() => save(field, text)}
         />
       </div>
-      <button type="button" aria-label={words[field][1]} onClick={() => bump(field, text, setText_, 1)}><Icon name="plus" size={18} strokeWidth={2.4} /></button>
+      <button type="button" aria-label={words[field][1]} {...press(field, setText_, 1)}><Icon name="plus" size={18} strokeWidth={2.4} /></button>
     </div>
   );
   return (
@@ -925,7 +994,8 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
         {below}
       </div>
       <div class="focus-cta">
-        <button type="button" class="btn-primary btn-big" disabled={busy} onClick={doneIt}>{name} done</button>
+        {slot}
+        <button type="button" class={`btn-primary btn-big${fresh ? ' fresh' : ''}`} disabled={busy} onClick={doneIt}>{name} done</button>
       </div>
     </>
   );

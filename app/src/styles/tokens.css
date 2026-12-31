@@ -3,31 +3,43 @@
 :root {
   color-scheme: dark;
 
-  --bg: #0e1110;
-  --surface: #161a18;
-  --surface-2: #1d2220;
-  --nav: #121614;
-  --line: #2a302d;
-  --line-strong: #4a534e;
+  --bg: #0b0e0d;
+  --surface: #181e1b;
+  --surface-2: #262e2a;
+  --nav: #111513;
+  --line: #2c3430;
+  --line-strong: #55605a;
 
-  --text: #eef1ee;
-  --text-muted: #9aa39e;
-  --text-hint: #6f7873;
+  --text: #f3f6f3;
+  --text-muted: #a4aea8;
+  --text-hint: #7d8781;
 
   --good: #7ee2a8;
   --good-ink: #0b1a12;
-  --good-tint: rgba(126, 226, 168, 0.12);
+  --good-rgb: 126, 226, 168;
+  --good-tint: rgba(var(--good-rgb), 0.12);
+  --good-line: rgba(var(--good-rgb), 0.45);
   --held: #5b6560;
   --drop: #f2a285;
   --drop-ink: #2a1409;
+  /* A new personal best, and nothing else. */
+  --best: #ffcf5c;
+  --best-rgb: 255, 207, 92;
+
   /* Accent: buttons, ticks, the active tab, links, highlights. Chosen in Settings; separate from
-     --good, which only ever means "progressed". All five pass 8:1 contrast on the background. */
-  --accent: #7ee2a8;
+     --good, which only ever means "progressed". --accent-vivid is the bright one, for share pictures. */
+  --accent-vivid: #7ee2a8;
+  --accent: var(--accent-vivid);
   --accent-ink: #0b1a12;
-  --accent-tint: rgba(126, 226, 168, 0.08);
-  --accent-line: rgba(126, 226, 168, 0.45);
+  --accent-rgb: 126, 226, 168;
+  --accent-tint: rgba(var(--accent-rgb), 0.1);
+  --accent-line: rgba(var(--accent-rgb), 0.45);
   /* Chart marks: one series. Checked against --surface (lightness band, chroma, 3:1 contrast). */
   --series: #338ced;
+  --series-top: #6fb0f7;
+  /* The muscle figure and quiet bars. */
+  --figure: #2c3531;
+  --figure-2: #3d4843;
 
   --font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
 
@@ -48,7 +60,31 @@
   --nav-height: 64px;
 }
 
-:root[data-accent='blue'] { --accent: #7cb8ff; --accent-ink: #08172b; --accent-tint: rgba(124, 184, 255, 0.08); --accent-line: rgba(124, 184, 255, 0.45); }
-:root[data-accent='violet'] { --accent: #b9a8ff; --accent-ink: #160f33; --accent-tint: rgba(185, 168, 255, 0.08); --accent-line: rgba(185, 168, 255, 0.45); }
-:root[data-accent='pink'] { --accent: #ff9fcb; --accent-ink: #2b0b1a; --accent-tint: rgba(255, 159, 203, 0.08); --accent-line: rgba(255, 159, 203, 0.45); }
-:root[data-accent='gold'] { --accent: #ffcf5c; --accent-ink: #2a1e00; --accent-tint: rgba(255, 207, 92, 0.08); --accent-line: rgba(255, 207, 92, 0.45); }
+:root[data-accent='lime'] { --accent-vivid: #c9f24b; --accent-ink: #161c00; --accent-rgb: 201, 242, 75; }
+:root[data-accent='blue'] { --accent-vivid: #7cb8ff; --accent-ink: #08172b; --accent-rgb: 124, 184, 255; }
+:root[data-accent='violet'] { --accent-vivid: #b9a8ff; --accent-ink: #160f33; --accent-rgb: 185, 168, 255; }
+:root[data-accent='pink'] { --accent-vivid: #ff9fcb; --accent-ink: #2b0b1a; --accent-rgb: 255, 159, 203; }
+:root[data-accent='gold'] { --accent-vivid: #ffcf5c; --accent-ink: #2a1e00; --accent-rgb: 255, 207, 92; }
+
+/* Looks: the background and everything grey. Chosen in Settings. */
+:root[data-look='midnight'] {
+  --bg: #0a0f1e; --surface: #151d33; --surface-2: #232e4c; --nav: #0f162a; --line: #29355a; --line-strong: #4b5a86;
+  --text: #eff3ff; --text-muted: #a4b0d0; --text-hint: #7f8cb0; --held: #56648c; --figure: #222c48; --figure-2: #33406a;
+}
+:root[data-look='black'] {
+  --bg: #000000; --surface: #141414; --surface-2: #262626; --nav: #0a0a0a; --line: #2a2a2a; --line-strong: #5a5a5a;
+  --text: #f7f7f5; --text-muted: #a8a8a4; --text-hint: #7f7f7b; --held: #5e5e5b; --figure: #2a2a2a; --figure-2: #3b3b3b;
+}
+:root[data-look='light'] {
+  color-scheme: light;
+  --bg: #f4f6f4; --surface: #ffffff; --surface-2: #e8ece9; --nav: #ffffff; --line: #dde3df; --line-strong: #a3ada7;
+  --text: #121714; --text-muted: #56615b; --text-hint: #65706a; --held: #87928c; --figure: #dfe5e1; --figure-2: #c5cec9;
+  --good: #12764a; --good-ink: #ffffff; --good-rgb: 18, 118, 74; --drop: #a83e17; --drop-ink: #ffffff; --best: #8f5a00; --best-rgb: 143, 90, 0;
+  --accent-ink: #ffffff; --series: #2a7bd8; --series-top: #174f92;
+}
+:root[data-look='light'][data-accent='green'] { --accent: #12764a; --accent-ink: #ffffff; --accent-rgb: 18, 118, 74; }
+:root[data-look='light'][data-accent='lime'] { --accent: #4c6600; --accent-ink: #ffffff; --accent-rgb: 76, 102, 0; }
+:root[data-look='light'][data-accent='blue'] { --accent: #1c5fb4; --accent-ink: #ffffff; --accent-rgb: 28, 95, 180; }
+:root[data-look='light'][data-accent='violet'] { --accent: #5a43c8; --accent-ink: #ffffff; --accent-rgb: 90, 67, 200; }
+:root[data-look='light'][data-accent='pink'] { --accent: #b0286b; --accent-ink: #ffffff; --accent-rgb: 176, 40, 107; }
+:root[data-look='light'][data-accent='gold'] { --accent: #855c00; --accent-ink: #ffffff; --accent-rgb: 133, 92, 0; }

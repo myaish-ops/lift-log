@@ -8,7 +8,7 @@ import { useUnits } from '../data/units.js';
 import { useWorkoutView, setWorkoutView } from '../data/workoutView.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
-import { ACCENTS, applyAccent } from '../lib/theme.js';
+import { ACCENTS, LOOKS, pickAccent, pickLook } from '../lib/theme.js';
 import { checkForUpdates } from '../lib/updates.js';
 import { CAN_DEMO, DEMO, enterDemo, exitDemo } from '../lib/demo.js';
 
@@ -17,10 +17,11 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 export function Settings() {
   const weekStart = useLive(async () => (await getMeta('weekStart')) ?? 1);
   const accent = useLive(async () => (await getMeta('accent')) ?? 'green');
+  const look = useLive(async () => (await getMeta('look')) ?? 'dark');
   const bars = useLive(barWeights);
   const units = useUnits();
   const view = useWorkoutView();
-  if (weekStart === undefined || accent === undefined || bars === undefined || units === undefined || view === undefined) return <main class="screen" aria-busy="true" />;
+  if (weekStart === undefined || accent === undefined || look === undefined || bars === undefined || units === undefined || view === undefined) return <main class="screen" aria-busy="true" />;
 
   return (
     <main class="screen settings">
@@ -32,9 +33,20 @@ export function Settings() {
       <section class="card stack-3" aria-label="Look">
         <h2 class="h2">Look</h2>
         <div class="field">
-          <span class="field-label" id="accent-label">Accent colour</span>
+          <span class="field-label" id="look-label">Background</span>
+          <div class="looks" role="radiogroup" aria-labelledby="look-label">
+            {LOOKS.map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={look === k} class={`look look-${k}${look === k ? ' on' : ''}`} onClick={() => pickLook(k)}>
+                <span class="look-pic" aria-hidden="true"><i /><i /><b /></span>
+                <span class="look-name">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div class="field">
+          <span class="field-label" id="accent-label">Colour</span>
           <div class="swatches" role="radiogroup" aria-labelledby="accent-label">
-            {ACCENTS.map(([k, label, hex]) => (
+            {ACCENTS.map(([k, label, hex, deep]) => (
               <button
                 key={k}
                 type="button"
@@ -42,8 +54,8 @@ export function Settings() {
                 aria-checked={accent === k}
                 aria-label={label}
                 class={`swatch${accent === k ? ' on' : ''}`}
-                style={{ '--swatch': hex }}
-                onClick={() => { applyAccent(k); setMeta('accent', k); }}
+                style={{ '--swatch': look === 'light' ? deep : hex }}
+                onClick={() => pickAccent(k)}
               >
                 {accent === k && <Icon name="check" size={16} strokeWidth={2.6} />}
               </button>
@@ -98,13 +110,18 @@ export function Settings() {
 function WorkoutAids() {
   const awake = useLive(async () => (await getMeta('keepAwake')) ?? true);
   const sound = useLive(async () => (await getMeta('restSound')) ?? true);
-  if (awake === undefined || sound === undefined) return null;
+  const auto = useLive(async () => (await getMeta('autoNext')) ?? true);
+  if (awake === undefined || sound === undefined || auto === undefined) return null;
   return (
     <fieldset class="field switches">
       <legend class="field-label">During workouts</legend>
       <label class="switch-row">
         <span>Keep the screen on</span>
         <input type="checkbox" role="switch" checked={awake} onChange={(e) => setMeta('keepAwake', e.currentTarget.checked)} />
+      </label>
+      <label class="switch-row">
+        <span>Go to the next exercise by itself</span>
+        <input type="checkbox" role="switch" checked={auto} onChange={(e) => setMeta('autoNext', e.currentTarget.checked)} />
       </label>
       <label class="switch-row">
         <span>Sound and buzz when rest ends</span>
