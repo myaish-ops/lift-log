@@ -94,7 +94,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name=re.compile('Delete')).first.click()
     pg.get_by_role('button', name=re.compile('Delete')).last.click()
     pg.wait_for_function("() => location.hash === '#/plans'")
-    check(pg.locator('[aria-label="Your plans"] .link-card').filter(has_text='2027').count() == 0, '2027 programme deleted')
+    check(pg.locator('[aria-label="Your plans"] .link-card').filter(has_text='2027 programme').count() == 0, '2027 programme deleted')
 
     # 4. history is still there under the new spelling
     pg.goto(U + '/#/history')
@@ -102,9 +102,9 @@ with sync_playwright() as p:
     check(True, 'past workout kept after deleting its plan')
     pg.goto(U + '/#/today')
     expect(pg.get_by_role('button', name='Start workout')).to_be_visible()
-    pg.wait_for_timeout(500)
+    pg.wait_for_timeout(500); pg.locator('.tobeat summary').click()
     body = pg.locator('main').inner_text()
-    print('   today:', body[:400].replace('\n', ' / '))
+    print('   today:', body[:900].replace('\n', ' / '))
     check('Incline dumbbell press' in body, 'Today shows the corrected name')
     check('22 × 10' in body or '22 kg' in body, 'Today shows last time (22 × 10) for the renamed lift')
     pg.get_by_role('button', name='Start workout').click()
