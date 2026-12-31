@@ -123,14 +123,14 @@ with sync_playwright() as p:
         card.get_by_label('Set 2 reps').fill('abc'); card.get_by_label('Set 2 reps').blur(); audit('logger-field-error')
         card.get_by_label('Set 2 reps').fill('9')
         # the Focus view of the same workout
-        pg.get_by_role('button', name='Show one exercise at a time').click(); expect(pg.locator('.focus-set')).to_be_visible(); audit('focus')
-        pg.get_by_role('radio', name='Easy').click() if pg.get_by_role('radio', name='Easy').count() else None; audit('focus-feel')
+        pg.get_by_role('button', name='Show one exercise at a time').click(); expect(pg.locator('.steppers')).to_be_visible(); audit('focus')
+        audit('focus-asking'); easy = pg.locator('.feel-row').get_by_role('button', name='Easy'); easy.click() if easy.count() else None; audit('focus-feel'); past = pg.locator('button.focus-sub'); past.click() if past.count() else None; audit('focus-past'); past.click() if past.count() else None
         pg.get_by_label(re.compile('weight in')).fill('102.5'); pg.get_by_label(re.compile('weight in')).blur(); audit('focus-long-number'); pg.get_by_label(re.compile('Set . reps')).fill('abc'); pg.locator('.focus-cta .btn-big').click(); audit('focus-error'); pg.get_by_label(re.compile('Set . reps')).fill('9')
-        pg.get_by_role('button', name='Add or change sets').click(); audit('focus-sets'); pg.get_by_role('button', name='Next exercise').click(); audit('focus-next')
+        pg.get_by_role('button', name=re.compile('^Options for')).click(); audit('focus-options'); pg.get_by_role('button', name='Close').click(); pg.get_by_role('button', name='Next exercise').click(); audit('focus-next')
         for _ in range(12):
             if pg.get_by_role('button', name='Next exercise').is_disabled(): break
             pg.get_by_role('button', name='Next exercise').click()
-        audit('focus-last'); pg.get_by_role('button', name='Show the whole workout as a list').click()
+        audit('focus-last'); pg.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('button', name='Show the whole workout as a list').click()
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('heading', name='Workout complete')).to_be_visible(); audit('summary')
         pg.get_by_role('radio', name='Tough').click(); audit('summary-feel')
         pg.goto(U + '/#/history'); audit('history')

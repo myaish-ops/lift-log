@@ -21,7 +21,8 @@ with sync_playwright() as p:
     clash = []; after = []
     def do_day(round_):
         pg.goto(U + '/#/today'); expect(pg.get_by_role('button', name='Start workout')).to_be_visible(); pg.wait_for_timeout(350)
-        tips = {r.locator('.name').inner_text(): (r.locator('.chip').inner_text().strip() if r.locator('.chip').count() else '', r.locator('.muted.small').first.inner_text()) for r in pg.locator('section:has(h2:text("What to beat today")) .list-row').all()}
+        if pg.locator('.tobeat:not([open])').count(): (pg.locator('.tobeat summary').click(), pg.locator('.tobeat .list-row').first.wait_for())
+        tips = {r.locator('.name').inner_text(): (r.locator('.chip').inner_text().strip() if r.locator('.chip').count() else '', r.locator('.muted.small').first.inner_text()) for r in pg.locator('.tobeat .list-row').all()}
         pg.get_by_role('button', name='Start workout').click(); pg.wait_for_url('**/#/log/**'); pg.locator('section.exercise').first.wait_for(); pg.wait_for_timeout(250)
         for name, (tip, target) in tips.items():
             card = pg.get_by_role('region', name=name, exact=True).first; chip = card.locator('.chip-good'); w = chip.first.inner_text().strip() if chip.count() else ''; head = card.locator('.muted.small').first.inner_text()
@@ -37,8 +38,8 @@ with sync_playwright() as p:
         nxt = pg.get_by_role('region', name='Next time'); return {r.locator('.name').inner_text(): r.locator('.next-aim').inner_text() for r in nxt.locator('.list-row').all()}
     nexts = [do_day(0) for _ in range(5)]
     for i in range(5):
-        pg.goto(U + '/#/today'); pg.locator('section:has(h2:text("What to beat today")) .chip').first.wait_for()
-        for r in pg.locator('section:has(h2:text("What to beat today")) .list-row').all():
+        pg.goto(U + '/#/today'); pg.locator('.tobeat summary').click(); pg.locator('.tobeat .chip').first.wait_for()
+        for r in pg.locator('.tobeat .list-row').all():
             n = r.locator('.name').inner_text(); t = r.locator('.chip').inner_text().strip()
             later = [x[n] for x in nexts if n in x][-1:]
             if later and later[0] != t: after.append(f'{n}: after "{later[0]}" / Today "{t}"')

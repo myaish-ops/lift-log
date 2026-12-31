@@ -62,7 +62,7 @@ def main():
     build(a)
     original = open(TODAY).read()
     try:
-        open(TODAY, 'w').write(original.replace('>What to beat today<', '>What to beat today (B)<'))
+        open(TODAY, 'w').write(original.replace('>In progress<', '>In progress (B)<'))
         build(b)
     finally:
         open(TODAY, 'w').write(original)
@@ -97,7 +97,7 @@ def main():
             pg.get_by_label('Back to Today').click()
             pg.wait_for_timeout(4000)
             assert bundle(pg) != old, 'did not switch after leaving the workout'
-            assert pg.get_by_text('What to beat today (B)').count() == 1
+            assert pg.get_by_text('In progress (B)').count() == 1
             print('update applied on leaving the workout')
 
             pg.get_by_role('link', name='Resume workout').click()

@@ -102,7 +102,8 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Save').click(); pg.wait_for_url('**/#/summary/**'); check(pg.get_by_role('region', name='Added exercises').count() == 0, 'a workout with no plan works, and asks nothing about a plan')
 
     print('Backup card')
-    pg.goto(U + '/#/today'); nudge = pg.get_by_role('region', name='Backup reminder'); expect(nudge).to_contain_text('Your 3 workouts are only on this phone'); shot(pg, 'b-backup')
+    pg.goto(U + '/#/today'); pg.locator('.hero-name').wait_for(); pg.wait_for_timeout(400); shut = pg.get_by_role('button', name='Close recap card'); shut.click() if shut.count() else None  # one reminder at a time
+    nudge = pg.get_by_role('region', name='Backup reminder'); expect(nudge).to_contain_text('Your 3 workouts are only on this phone'); shot(pg, 'b-backup')
     nudge.get_by_role('button', name='Remind me next month').click(); expect(nudge).to_have_count(0); pg.reload(); expect(pg.get_by_role('button', name='Start workout')).to_be_visible(); pg.wait_for_timeout(300)
     check(nudge.count() == 0, 'shown after 3 workouts without an account, and stays closed')
     ctx.close()

@@ -8,7 +8,7 @@ This folder holds Lift Log v2. The current app (`/index.html` at the repo root) 
 
 The app (Vite + Preact) logs workouts on the device with no signal needed:
 
-- **Today**: next day in rotation, pick another day, what to beat, this week (week start is a setting).
+- **Today**: one screen. The day to do, muscles, a line from your own numbers, what to beat (tap to open), this week as a strip (week start is a setting).
 - **Logger**: grey hints from last time, warm-up and drop sets, rest timer from the plan's notes, light messages for numbers that don't make sense, swap an exercise for one workout, pyramids with a target per set, supersets.
 - **Summary**: records (measured vs estimated), progressed/held/dropped per exercise, light-day tag.
 - **Plans**: build and edit plans (each save a new version), switch, delete. Import typed text or a spreadsheet on the phone, or a photo or messy notes with AI (Gemini, signed in, 10 a day).

@@ -18,7 +18,6 @@ import { DayBody } from '../ui/BodyMap.jsx';
 import { weekStartOf, addDays, dayOfWeek, localDateOf, monthOf, prevMonth, monthName } from '../domain/dates.js';
 import { timeZone, getMeta, setMeta } from '../data/db.js';
 import { breakable } from '../lib/breakable.js';
-import { downloadBackup } from '../data/backup.js';
 import { ACCOUNTS_ENABLED } from '../config.js';
 import { useUser } from './Account.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -93,38 +92,49 @@ export function Today() {
   return (
     <main class="screen today">
       <Header quiet />
+      <div class="week-strip">
+        <div class="week">
+          {weekDates.map((d, i) => (
+            <div key={d} class={`week-day${trainedDates.has(d) ? ' on' : ''}${d === today ? ' today' : ''}`}>
+              {DAY_LETTERS[((weekStartDay + 6) % 7 + i) % 7]}{trainedDates.has(d) && <span class="sr-only"> trained</span>}
+            </div>
+          ))}
+        </div>
+        <div class="muted small">{weekCount > plan.days.length ? `${weekCount} workouts` : `${weekCount} of ${plan.days.length} workouts`}</div>
+      </div>
       <UnsavedPlan draft={draft} />
+      {!resume && !ask && <Reminder done={done} today={today} />}
       {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
       {resume && (
-        <section class="card card-accent">
+        <section class="hero hero-resume" aria-label="In progress">
           <div class="kicker">In progress</div>
-          <div class="card-title">{resume.dayName}</div>
-          <a class="btn-primary" href={`#/log/${resume.id}`}>Resume workout <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+          <DayName name={resume.dayName} />
+          <a class="btn-primary btn-big" href={`#/log/${resume.id}`}>Resume workout <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
         </section>
       )}
 
-      <section class={`hero${ask ? ' hero-ask' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
-        <div class="kicker">{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
-        <DayName name={day.name} />
-        <div class="hero-row">
-          <div class="hero-stats">
-            <div><span class="hero-num">{day.exercises.length}</span> <span class="muted small">{day.exercises.length === 1 ? 'exercise' : 'exercises'}</span></div>
-            <div><span class="hero-num">{daySets}</span> <span class="muted small">{daySets === 1 ? 'set' : 'sets'}</span></div>
+      {!resume && <section class={`hero${ask ? ' hero-ask' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
+        <div class="hero-top">
+          <div class="hero-text">
+            <div class="kicker">{ask === 'missed' ? 'Missed' : ask === 'open' ? 'Open' : picked !== null ? 'Picked' : plansDay.isToday ? 'Today' : 'Next up'} · Day {day.position + 1} of {plan.days.length}</div>
+            <DayName name={day.name} />
+            <div class="hero-count">{day.exercises.length} {day.exercises.length === 1 ? 'exercise' : 'exercises'} · {daySets} {daySets === 1 ? 'set' : 'sets'}</div>
           </div>
           <TodaysMuscles day={day} />
         </div>
-        {!ask && !resume && <Cheer day={day} done={done} today={today} weekStart={weekStartDay} />}
+        {!ask && <Cheer day={day} done={done} today={today} weekStart={weekStartDay} />}
         {ask === 'missed' && <p class="body">You missed {WEEKDAY[missed.weekday]}'s workout. Do it now, or go on to {WEEKDAY[dayOfWeek(today)]}'s? You can still catch up on a free day.</p>}
         {ask === 'open' && <p class="body">Nothing planned today, and {WEEKDAY[missed.weekday]}'s workout is still open this week. Do it today?</p>}
-        {!ask && picked === null && !resume && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one.</p>}
+        {!ask && picked === null && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one.</p>}
         {ask && (
           <div class="row-pair">
             <button class="btn-primary grow" disabled={busy} onClick={start}>{ask === 'missed' ? 'Do it now' : 'Do it today'}</button>
             <button class="btn-secondary grow" onClick={() => answer(ask === 'missed' ? 'later' : 'dropped')}>{ask === 'missed' ? `Go to ${WEEKDAY[dayOfWeek(today)]}` : 'Skip for this week'}</button>
           </div>
         )}
-        {!resume && !ask && (
+        {!ask && <ToBeat day={day} />}
+        {!ask && (
           <button class="btn-primary btn-big" disabled={busy} onClick={start}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </button>
@@ -145,69 +155,33 @@ export function Today() {
             ))}
           </div>
         )}
-      </section>
-
-      <RecapCard done={done} today={today} />
-      <BackupCard done={done} />
-      <ToBeat day={day} />
-
-      <section class="card">
-        <div class="row-between">
-          <h2 class="h2">This week</h2>
-          <div class="muted small">{weekCount > plan.days.length ? `${weekCount} workouts` : `${weekCount} of ${plan.days.length} workouts`}</div>
-        </div>
-        <div class="week">
-          {weekDates.map((d, i) => (
-            <div key={d} class="week-day">
-              <div class={`week-dot${trainedDates.has(d) ? ' on' : ''}${d === today ? ' today' : ''}`} />
-              <div class={`small ${d === today ? '' : 'muted'}`}>{DAY_LETTERS[((weekStartDay + 6) % 7 + i) % 7]}</div>
-            </div>
-          ))}
-        </div>
-      </section>
+      </section>}
     </main>
   );
 }
 
 const DAY_MS = 86_400_000;
-/** No account: after a few workouts, a reminder that they're only on this phone. Quiet for a month once closed. */
-function BackupCard({ done }) {
+/** One slim line at a time: last month's recap (first week of a month), or a nudge to back up. Each stays gone once closed. */
+function Reminder({ done, today }) {
   const user = useUser();
-  const quiet = useLive(async () => Math.max((await getMeta('backupLater')) ?? 0, (await getMeta('lastBackup')) ?? 0), []);
-  if (!ACCOUNTS_ENABLED || user !== null || quiet === undefined || done.length < 3 || Date.now() - quiet < 30 * DAY_MS) return null;
-  return (
-    <section class="card stack-3" aria-label="Backup reminder">
-      <div class="row-between">
-        <div class="stack-1">
-          <div class="name">Your {done.length} workouts are only on this phone</div>
-          <div class="muted small">If you lose it or clear the browser, they're gone. Sign in with your email to keep them safe, or save a backup file.</div>
-        </div>
-        <button class="icon-btn" aria-label="Remind me next month" onClick={() => setMeta('backupLater', Date.now())}><Icon name="close" size={16} /></button>
-      </div>
-      <div class="row-gap-8">
-        <button class="btn-secondary grow" onClick={downloadBackup}>Save a file</button>
-        <a class="btn-primary grow" href={href('account')}>Sign in</a>
-      </div>
-    </section>
-  );
-}
-
-/** In the first week of a month: last month's recap, until it's opened or closed. */
-function RecapCard({ done, today }) {
   const seen = useLive(async () => (await getMeta('recapSeen')) ?? '');
+  const quiet = useLive(async () => Math.max((await getMeta('backupLater')) ?? 0, (await getMeta('lastBackup')) ?? 0), []);
+  if (seen === undefined || quiet === undefined) return null;
   const month = prevMonth(monthOf(today));
-  const count = done.filter((s) => monthOf(s.localDate) === month).length;
-  if (seen === undefined || seen === month || Number(today.slice(8)) > 7 || count === 0) return null;
-  return (
-    <section class="card card-accent stack-3" aria-label="Monthly recap">
-      <div class="row-between">
-        <div class="stack-1">
-          <div class="name">Your {monthName(month)} recap is ready</div>
-          <div class="muted small">{count} {count === 1 ? 'workout' : 'workouts'}. See how the month went, and share it if you like.</div>
-        </div>
+  if (seen !== month && Number(today.slice(8)) <= 7 && done.some((s) => monthOf(s.localDate) === month)) {
+    return (
+      <section class="nudge" aria-label="Monthly recap">
+        <a href={href('recap', month)} onClick={() => setMeta('recapSeen', month)}>Your {monthName(month)} recap is ready<Icon name="next" size={16} /></a>
         <button class="icon-btn" aria-label="Close recap card" onClick={() => setMeta('recapSeen', month)}><Icon name="close" size={16} /></button>
-      </div>
-      <a class="btn-primary" href={href('recap', month)} onClick={() => setMeta('recapSeen', month)}>See my {monthName(month)} <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+      </section>
+    );
+  }
+  // No account: after a few workouts, say they're only on this phone. Quiet for a month once closed.
+  if (!ACCOUNTS_ENABLED || user !== null || done.length < 3 || Date.now() - quiet < 30 * DAY_MS) return null;
+  return (
+    <section class="nudge" aria-label="Backup reminder">
+      <a href={href('account')}>Your {done.length} workouts are only on this phone. Keep them safe<Icon name="next" size={16} /></a>
+      <button class="icon-btn" aria-label="Remind me next month" onClick={() => setMeta('backupLater', Date.now())}><Icon name="close" size={16} /></button>
     </section>
   );
 }
@@ -318,26 +292,26 @@ function ToBeat({ day }) {
     return out;
   }, [day.id]);
 
-  if (!hints) return null;
+  if (!hints?.length) return null;
+  const top = hints.find((h) => h.hint) ?? hints[0];
   return (
-    <section class="stack-3">
-      <div class="row-between">
-        <h2 class="h2">What to beat today</h2>
-        <div class="muted small">From last time</div>
+    <details class="tobeat" key={day.id}>
+      <summary>
+        <span class="tobeat-text">
+          <h2>What to beat today</h2>
+          <span class="tobeat-first">{top.ex.name}: {top.hint ? top.hint.text : `last ${top.lastText}`}</span>
+        </span>
+        <Icon name="next" size={18} />
+      </summary>
+      <div class="list">
+        {hints.map(({ ex, hint, lastText }) => (
+          <div key={ex.id} class="list-row stack-2">
+            <div class="row-between"><div class="name">{ex.name}</div><div class="muted small">{ex.steps?.length ? `Pyramid ${formatSteps(ex.steps)}` : formatTarget(ex.sets, ex.target)}</div></div>
+            <div class="muted small">Last: {lastText}</div>
+            {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
+          </div>
+        ))}
       </div>
-      {hints.length === 0 ? (
-        <p class="muted body card">Nothing logged for this day yet. After your first workout, Lift Log shows what to beat here.</p>
-      ) : (
-        <div class="card list">
-          {hints.map(({ ex, hint, lastText }) => (
-            <div key={ex.id} class="list-row stack-2">
-              <div class="row-between"><div class="name">{ex.name}</div><div class="muted small">{ex.steps?.length ? `Pyramid ${formatSteps(ex.steps)}` : formatTarget(ex.sets, ex.target)}</div></div>
-              <div class="muted small">Last: {lastText}</div>
-              {hint && <div class="chip chip-good"><Icon name="target" size={14} />{hint.text}</div>}
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
+    </details>
   );
 }

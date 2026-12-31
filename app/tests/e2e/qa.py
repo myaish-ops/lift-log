@@ -177,7 +177,7 @@ with sync_playwright() as p:
         expect(pg.get_by_text('What to beat today')).to_be_visible()
     except AssertionError:
         print('   today:', pg.locator('main').inner_text()[:600].replace('\n', ' / '))
-    pick_day(pg, 'Monday'); expect(pg.get_by_text('Last:').first).to_be_visible()
+    pick_day(pg, 'Monday'); pg.locator('.tobeat summary').click(); expect(pg.get_by_text('Last:').first).to_be_visible()
     today = pg.locator('main').inner_text()
     check('What to beat today' in today and 'Last:' in today, 'Today shows what to beat from last time')
 

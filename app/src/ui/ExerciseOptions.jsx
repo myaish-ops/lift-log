@@ -10,7 +10,7 @@ const restText = (s) => (s < 60 || s % 30 ? `${s} s` : `${Math.floor(s / 60)}${s
  * @param {{ ex: object, note: string, rest: number|null, planRest: number, first: boolean, last: boolean, onClose: () => void,
  *   onSwap: () => void, onMove: (where: 'up'|'down'|'last') => void, onSkip: () => void, onRemove?: () => void }} props
  */
-export function ExerciseOptions({ ex, noRest = false, note, rest, planRest, first, last, onClose, onSwap, onMove, onSkip, onRemove }) {
+export function ExerciseOptions({ ex, noRest = false, note, rest, planRest, first, last, onClose, onSwap, onMove, onSkip, onRemove, onAddSet, workout }) {
   const [text, setText] = useState(note);
   const close = async () => { if (text.trim() !== note) await saveNote(ex.historyKey, text); onClose(); };
   useEffect(() => {
@@ -39,6 +39,16 @@ export function ExerciseOptions({ ex, noRest = false, note, rest, planRest, firs
             {RESTS.map(([s, label]) => <button key={s} type="button" role="radio" aria-checked={rest === s} class={`bar-chip${rest === s ? ' on' : ''}`} onClick={() => saveRest(ex.historyKey, s)}>{label}</button>)}
           </div>}
         </div>
+        {onAddSet && (
+          <div class="field">
+            <span class="field-label">Add a set</span>
+            <div class="bar-chips">
+              <button type="button" class="bar-chip" onClick={act(() => onAddSet('working'))}>Normal</button>
+              <button type="button" class="bar-chip" onClick={act(() => onAddSet('warmup'))}>Warm-up</button>
+              <button type="button" class="bar-chip" onClick={act(() => onAddSet('drop'))}>Drop set</button>
+            </div>
+          </div>
+        )}
         <div class="option-list">
           <button class="btn-secondary" onClick={act(onSwap)}><Icon name="swap" size={16} />Swap for another exercise</button>
           {!(first && last) && (
@@ -52,6 +62,14 @@ export function ExerciseOptions({ ex, noRest = false, note, rest, planRest, firs
             ? <button class="btn-secondary" onClick={act(onRemove)}><Icon name="trash" size={16} />Remove from this workout</button>
             : <button class="btn-secondary" onClick={act(onSkip)}><Icon name="arrowRight" size={16} />Skip it today</button>}
         </div>
+        {workout && (
+          <div class="option-list">
+            <span class="field-label">Whole workout</span>
+            <button class="btn-secondary" onClick={act(workout.onAdd)}><Icon name="plus" size={16} />Add an exercise</button>
+            <button class="btn-secondary" onClick={act(workout.onList)}><Icon name="list" size={16} />Show the whole workout as a list</button>
+            {workout.onDiscard && <button class="btn-ghost" onClick={act(workout.onDiscard)}>Discard this workout</button>}
+          </div>
+        )}
       </div>
     </div>
   );
