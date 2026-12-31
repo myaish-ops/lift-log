@@ -1,4 +1,3 @@
-@font-face { font-family: 'Barlow Condensed'; font-weight: 700; font-display: swap; src: url('../assets/barlow-condensed-700.woff2') format('woff2'); }
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {
@@ -725,27 +724,26 @@ body.no-tabs .update-pill { bottom: calc(env(safe-area-inset-bottom) + 12px); }
 .match-row > svg { flex: none; color: var(--text-muted); }
 .link-card svg { flex: none; }
 
-/* ---------- the big-number look: Today and Focus ---------- */
-.hero-name, .step-num { font-family: 'Barlow Condensed', var(--font); font-weight: 700; }
+/* ---------- Today and Focus ---------- */
 .today-date { font-size: 15px; font-weight: 600; color: var(--text-muted); }
 .today { gap: var(--space-5); }
 .hero { display: flex; flex-direction: column; gap: 14px; }
 .hero-ask { padding: 18px; margin: 0 -4px; border: 1px solid var(--accent-line); border-radius: var(--radius-xl); background: var(--surface); }
-.card-title.hero-name { margin: 0; letter-spacing: -0.5px; line-height: 0.95; font-weight: 700; }
-.hero-name.xl { font-size: 68px; } .hero-name.l { font-size: 46px; } .hero-name.m { font-size: 34px; line-height: 1.05; }
-.hero-sub { font-size: 17px; color: var(--text); opacity: 0.82; margin-top: 8px; overflow-wrap: anywhere; }
-.hero-count { font-size: 16px; color: var(--text-muted); }
+.card-title.hero-name { margin: 0; letter-spacing: -0.5px; line-height: 1.1; font-weight: 700; }
+.hero-name.xl { font-size: 34px; } .hero-name.l { font-size: 30px; } .hero-name.m { font-size: 26px; }
+.hero-sub { font-size: 16px; color: var(--text); opacity: 0.82; margin-top: 4px; overflow-wrap: anywhere; }
+.hero-count { font-size: 15px; color: var(--text-muted); }
 .today .hero:not(.hero-ask, .hero-resume) { flex: 1; } .hero-resume { margin-top: var(--space-4); gap: 18px; } .today.screen { padding-top: 20px; padding-bottom: 12px; }
-.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.today .hero:not(.hero-ask) .hero-top { flex: 1 1 160px; max-height: 260px; }
-.day-body { flex: none; display: flex; gap: 6px; min-width: 116px; }
-.day-body svg { width: 56px; height: 154px; }
+.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.today .hero:not(.hero-ask) .hero-top { flex: 1 1 140px; max-height: 200px; }
+.day-body { flex: none; display: flex; gap: 6px; min-width: 102px; }
+.day-body svg { width: 48px; height: 132px; }
 .day-rest > * { fill: #343d38; } .day-primary > * { fill: var(--accent); } .day-secondary > * { fill: var(--accent); fill-opacity: 0.5; }
 .day-body .body-base > * { fill: #262d29; }
-.cheer { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.btn-primary.btn-big { min-height: 60px; border-radius: 30px; font-size: 18px; font-weight: 700; }
+.cheer { margin: 0; font-size: 15px; line-height: 1.45; font-weight: 500; }
+.btn-primary.btn-big { min-height: 52px; border-radius: 26px; font-size: 16px; font-weight: 700; }
 /* However small the screen, Start is always in reach. */
-.today .hero > .btn-big { position: sticky; bottom: 0; z-index: 2; }
+.today .hero > .btn-big { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 12px var(--bg); }
 .hero-kick { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -8px 0; } .pick-day { min-height: 44px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
 
 main.screen.focus { padding-top: 12px; padding-bottom: 0; }
@@ -761,8 +759,8 @@ main.screen.focus { padding-top: 12px; padding-bottom: 0; }
 .focus-top { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .focus-title { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .focus-step { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; } .focus-step:disabled { opacity: 0.25; }
-.focus-name { font-size: 28px; line-height: 1.15; letter-spacing: -0.5px; overflow-wrap: anywhere; text-align: center; margin: 0; }
-.focus-sub { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font-size: 15px; }
+.focus-name { font-size: 22px; line-height: 1.2; letter-spacing: -0.3px; overflow-wrap: anywhere; text-align: center; margin: 0; }
+.focus-sub { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; min-height: 32px; padding: 0 8px; border: 0; background: none; color: var(--text-muted); font-size: 14px; }
 button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: var(--accent); }
 /* Two lines at most (one on short screens); a tap shows the rest. The tap area is a little taller than the text. */
 .focus-note { max-width: 100%; min-height: 40px; margin: -4px 0; padding: 0 8px; border: 0; background: none; color: var(--text); font-size: 14px; line-height: 1.4; }
@@ -775,28 +773,29 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 .past-bars i { width: 100%; max-width: 56px; border-radius: 6px; background: #343d38; transition: height 0.25s; }
 .past-bars .now { color: var(--text); } .past-bars .now i { background: var(--accent); }
 .up { color: var(--good); } .down { color: var(--drop); }
-/* Spare height is shared evenly between the parts, so a tall screen breathes and the button never moves. */
-.focus-now { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: space-evenly; gap: 14px; }
+/* The set's parts stay together in the middle, and the button stays at the bottom. */
+.focus-now { flex: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 22px; }
 .focus-say, .did { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
 .did { gap: 12px; }
 .focus-set-name { font-size: 18px; font-weight: 700; }
-.did-line { font-size: 18px; font-weight: 700; } .did-line.same { color: var(--text-muted); }
-.coach { margin: 0; font-size: 16px; line-height: 1.45; color: var(--text); opacity: 0.86; }
+.did-line { font-size: 16px; font-weight: 700; } .did-line.same { color: var(--text-muted); }
+.coach { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text); opacity: 0.86; }
 .coach-undo { min-height: 32px; margin-left: 6px; padding: 0 4px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; }
 .feel-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; }
-.feel { min-height: 48px; border-radius: 24px; border: 0; background: var(--surface-2); color: var(--text); font-size: 16px; font-weight: 600; }
-.steppers { display: flex; flex-direction: column; gap: 14px; }
-.stepper { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.stepper > button { flex: none; width: 68px; height: 68px; border: 0; border-radius: 34px; background: var(--surface-2); color: var(--text); display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
-.stepper-mid { flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: baseline; justify-content: center; gap: 6px; }
-.step-num { flex: none; min-width: 1.95ch; max-width: 100%; height: 64px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text); text-align: right; font-size: 64px; line-height: 62px; letter-spacing: -0.5px; }
-.step-num.long { font-size: 50px; } .focus-name.long { font-size: 22px; }
+.feel { min-height: 44px; border-radius: 22px; border: 0; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; }
+.steppers { background: var(--surface); border-radius: var(--radius-l); padding: 0 14px; }
+.stepper { display: flex; align-items: center; gap: 4px; min-height: 64px; } .stepper + .stepper { border-top: 1px solid var(--line); }
+.stepper-name { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; font-size: 15px; font-weight: 600; text-align: left; }
+.stepper-unit { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--text-muted); white-space: nowrap; }
+.stepper > button:not(.stepper-name) { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: var(--surface-2); color: var(--text); display: inline-flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.stepper-mid { flex: none; width: 100px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.step-num { flex: none; min-width: 44px; max-width: 100%; height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--text); text-align: center; font-size: 26px; font-weight: 700; line-height: 42px; letter-spacing: 0; }
+.focus-name.long { font-size: 19px; }
 .step-num:focus { outline: none; border-bottom-color: var(--accent); } .step-num[aria-invalid="true"] { border-bottom-color: var(--drop); } .step-num::placeholder { color: var(--text-hint); }
-.stepper .unit-btn { min-height: 44px; min-width: 40px; margin: 0; width: auto; padding: 0; justify-content: flex-start; border: 0; background: none; font-size: 17px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--text-muted); display: inline-flex; align-items: center; }
 .focus-now .set-msg { margin: 0; text-align: center; font-size: 14px; }
 .focus-plates { align-self: center; padding: 4px 8px; min-height: 40px; border: 0; background: none; color: var(--text); text-align: left; } .focus-plates .plates { margin: 0; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; }
-.pill { flex: 1 1 44px; min-height: 44px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pill { flex: 1 1 44px; min-height: 40px; padding: 0 4px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 14px; background: none; color: var(--text-muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pill.now { background: var(--surface-2); color: var(--text); } .pill.done { background: var(--accent-tint); color: var(--accent); }
 .focus-cta { position: sticky; bottom: 0; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 6px 0 max(14px, env(safe-area-inset-bottom)); background: var(--bg); }
 .cta-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -815,18 +814,17 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 .tobeat[open] summary svg { transform: rotate(90deg); } .tobeat[open] .tobeat-first { display: none; } .tobeat[open] summary { min-height: 48px; }
 .settings-link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; color: var(--text); text-decoration: none; font-weight: 500; }
 .settings-link + .settings-link { border-top: 1px solid var(--line); }
-@media (max-width: 350px) { .focus-head { gap: 6px; } .hero-name.xl { font-size: 48px; } .stepper > button { width: 56px; height: 56px; } .step-num { font-size: 48px; } .stepper .unit-btn { font-size: 15px; } .focus-name { font-size: 24px; } .past-bars { gap: 5px; } .past-bars > div { font-size: 10px; } .view-btn { width: 40px; height: 40px; } .logger-head { gap: 8px; } }
+@media (max-width: 350px) { .focus-head { gap: 6px; } .past-bars { gap: 5px; } .past-bars > div { font-size: 10px; } .view-btn { width: 40px; height: 40px; } .logger-head { gap: 8px; } }
 
 /* Sample mode, test site only. */
 .demo-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; }
 .demo-bar button { min-height: 40px; padding: 0 12px; border: 0; background: none; color: var(--accent); font-weight: 700; }
 /* With the browser's bars showing: Today drops a little height so it still fits. */
 @media (max-height: 700px) {
-  .today .hero:not(.hero-ask) .hero-top { flex-basis: 124px; } .opt-row { min-height: 47px; }
-  .today.screen { padding-top: 12px; gap: 14px; } .hero { gap: 12px; } .hero-text { gap: 8px; } .hero-name.xl { font-size: 58px; } .day-body svg { height: 124px; width: 46px; } .day-body { min-width: 98px; } .tobeat-first { -webkit-line-clamp: 1; }
+  .focus-now { gap: 16px; } .today .hero:not(.hero-ask) .hero-top { flex-basis: 124px; } .day-body svg { width: 44px; height: 121px; } .opt-row { min-height: 47px; }
+  .today.screen { padding-top: 12px; gap: 14px; } .hero { gap: 12px; } .hero-text { gap: 8px; } .tobeat-first { -webkit-line-clamp: 1; }
 }
 /* Really small phones. */
 @media (max-height: 600px) {
-  .focus-page { gap: 6px; } .focus-ex { gap: 8px; } .focus-name { font-size: 24px; } .focus-now { gap: 8px; } .did { gap: 6px; } .focus-note:not(.whole) > span { -webkit-line-clamp: 1; }
-  .steppers { gap: 6px; } .stepper > button { width: 54px; height: 54px; } .stepper-mid { min-height: 54px; } .step-num { font-size: 48px; height: 54px; line-height: 52px; } .focus-cta .btn-big { min-height: 54px; }
+  .focus-page { gap: 6px; } .focus-ex { gap: 8px; } .focus-now { gap: 10px; } .did { gap: 8px; } .focus-note:not(.whole) > span { -webkit-line-clamp: 1; } .stepper { min-height: 56px; } .stepper-mid { width: 88px; }
 }

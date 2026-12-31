@@ -893,20 +893,20 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
   const weightName = unit === 'lb' ? 'weight in pounds' : 'weight in kilograms';
   const names = { loadKg: each ? `${weightName}, each dumbbell` : weightName, reps: 'reps', durationS: 'minutes', distanceM: 'metres' };
   const words = { loadKg: ['Less weight', 'More weight'], reps: ['One rep less', 'One rep more'], durationS: ['Less time', 'More time'], distanceM: ['5 metres less', '5 metres more'] };
-  const under = unitLabels(kind, unit, each);
   const shown = [msg[a], msg[b], msg.tick ? { level: 'error', text: msg.tick } : null].find(Boolean);
-  const box = (field, text, setText_, mode, caption) => (
+  const title = { loadKg: kind === 'assisted' ? 'Assist' : kind === 'bodyweight' ? 'Added' : 'Weight', reps: 'Reps', durationS: 'Time', distanceM: 'Distance' };
+  const box = (field, text, setText_, mode, side) => (
     <div class="stepper">
-      <button type="button" aria-label={words[field][0]} onClick={() => bump(field, text, setText_, -1)}><Icon name="minus" size={24} strokeWidth={2.4} /></button>
+      {side}
+      <button type="button" aria-label={words[field][0]} onClick={() => bump(field, text, setText_, -1)}><Icon name="minus" size={18} strokeWidth={2.4} /></button>
       <div class="stepper-mid" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector('input').focus(); }}>
         <input
-          class={`step-num${text.length > 4 ? ' long' : ''}`} style={{ width: `${Math.max(text.replace(/[.,]/g, '').length + (/[.,]/.test(text) ? 0.55 : 0), 1) + 0.15}ch` }} inputmode={mode} aria-label={`Set ${label} ${names[field]}`} value={text} placeholder="–"
+          class="step-num" style={{ width: `${Math.max(text.replace(/[.,]/g, '').length + (/[.,]/.test(text) ? 0.55 : 0), 1) + 0.2}ch` }} inputmode={mode} aria-label={`Set ${label} ${names[field]}`} value={text} placeholder="–"
           aria-invalid={msg[field]?.level === 'error'} onFocus={(e) => e.currentTarget.select()}
           onInput={(e) => typing(field, e.currentTarget.value, setText_)} onBlur={() => save(field, text)}
         />
-        {caption}
       </div>
-      <button type="button" aria-label={words[field][1]} onClick={() => bump(field, text, setText_, 1)}><Icon name="plus" size={24} strokeWidth={2.4} /></button>
+      <button type="button" aria-label={words[field][1]} onClick={() => bump(field, text, setText_, 1)}><Icon name="plus" size={18} strokeWidth={2.4} /></button>
     </div>
   );
   return (
@@ -914,8 +914,12 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
       <div class="focus-now">
         {above}
         <div class="steppers">
-          {box(a, ta, setTa, 'decimal', <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch to ${unit === 'lb' ? 'kg' : 'lb'}`} onClick={flip}>{under[0]}</button>)}
-          {box(b, tb, setTb, b === 'reps' ? 'numeric' : 'decimal', <span class="unit-btn">{under[1].toLowerCase()}</span>)}
+          {box(a, ta, setTa, 'decimal', (
+            <button type="button" class="stepper-name" aria-label={`Weights in ${unit}. Switch to ${unit === 'lb' ? 'kg' : 'lb'}`} onClick={flip}>
+              <span>{title[a]}</span><span class="stepper-unit">{unitLabels('weighted', unit, each)[0]}<Icon name="swap" size={12} strokeWidth={2.2} /></span>
+            </button>
+          ))}
+          {box(b, tb, setTb, b === 'reps' ? 'numeric' : 'decimal', <div class="stepper-name" aria-hidden="true"><span>{title[b]}</span>{b !== 'reps' && <span class="stepper-unit">{b === 'durationS' ? 'min' : 'm'}</span>}</div>)}
         </div>
         {shown && <div class={`set-msg ${shown.level}`} role="status">{shown.text}</div>}
         {below}
