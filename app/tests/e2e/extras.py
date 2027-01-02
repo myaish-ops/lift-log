@@ -2,6 +2,7 @@
 python3 tests/e2e/extras.py   (build on :4184)"""
 import re
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from fixtures import start  # noqa: E402
 U = 'http://localhost:4184'
 def check(ok, msg):
     if not ok: raise AssertionError(msg)
@@ -22,7 +23,7 @@ with sync_playwright() as p:
     pg.wait_for_timeout(300); pg.reload(); pg.locator('h1').first.wait_for(); check(pg.evaluate('() => [document.documentElement.dataset.look, document.documentElement.dataset.accent]') == ['light', 'pink'], 'remembered after closing')
     # a workout
     pg.goto(U + '/#/import'); pg.locator('textarea').fill(PLAN); pg.get_by_role('button', name='Read it').click(); pg.get_by_label('Plan name').fill('P'); pg.get_by_role('button', name='Save plan').click(); pg.wait_for_url('**/#/plan/**')
-    pg.goto(U + '/#/today'); pg.get_by_role('button', name='Start workout').click(); pg.wait_for_url('**/#/log/**'); cta = pg.locator('.focus-cta .btn-big'); slot = pg.locator('.focus-slot'); kg = pg.get_by_label(re.compile('weight in')); reps = pg.get_by_label(re.compile('Set . reps'))
+    pg.goto(U + '/#/today'); start(pg); pg.wait_for_url('**/#/log/**'); cta = pg.locator('.focus-cta .btn-big'); slot = pg.locator('.focus-slot'); kg = pg.get_by_label(re.compile('weight in')); reps = pg.get_by_label(re.compile('Set . reps'))
     done = lambda: (pg.wait_for_timeout(650), cta.click())
     region = lambda n: expect(pg.get_by_role('region', name=n, exact=True)).to_be_visible()
     region('Leg press'); expect(slot).to_have_text('Up next: Lateral raise'); check(True, 'the last two sets show what is next')
@@ -48,7 +49,7 @@ with sync_playwright() as p:
     g = page(); mine = lambda: g.evaluate('() => [document.documentElement.dataset.look, document.documentElement.dataset.accent]'); g.goto(U + '/#/settings'); g.get_by_role('radio', name='Midnight').click(); g.wait_for_timeout(300); g.goto('about:blank'); g.goto(U + '/?demo'); g.locator('.hero-name').wait_for(); g.goto(U + '/#/settings'); g.get_by_role('radio', name='Light', exact=True).click(); g.wait_for_timeout(300); g.locator('.demo-bar button').click(); expect(g.get_by_text('Sample workouts, not yours')).to_have_count(0); g.wait_for_timeout(500); check(mine() == ['midnight', 'blue'], f'leaving the sample brings your own colours back {mine()}')
     # a new best, with sparkle; still and quiet with Reduce Motion
     for motion in ('no-preference', 'reduce'):
-        g = page(reduced_motion=motion); g.goto(U + '/?demo'); g.locator('.hero-name').wait_for(); ask = g.locator('.hero-ask .btn-secondary'); ask.first.click() if ask.count() else None; g.get_by_role('button', name='Start workout').click(); w = g.get_by_label(re.compile('weight in')); w.wait_for(); w.fill('200'); g.locator('.focus-cta .btn-big').click(); expect(g.locator('.did-line.best')).to_contain_text('New best: 200 kg')
+        g = page(reduced_motion=motion); g.goto(U + '/?demo'); g.locator('.hero-name').wait_for(); ask = g.locator('.hero-ask .btn-secondary'); ask.first.click() if ask.count() else None; start(g); w = g.get_by_label(re.compile('weight in')); w.wait_for(); w.fill('200'); g.locator('.focus-cta .btn-big').click(); expect(g.locator('.did-line.best')).to_contain_text('New best: 200 kg')
         moving = g.evaluate("() => document.getAnimations().length"); check((moving > 5) if motion == 'no-preference' else (moving == 0), f'{motion}: {moving} things moving')
     check(not errors, f'no page errors {errors}'); b.close()
 print('E2E EXTRAS PASSED')

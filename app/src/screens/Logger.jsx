@@ -15,7 +15,9 @@ import { formatTarget, restFromNotes, beatsLastTime, groupSupersets } from '../d
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets, compareLoad } from '../domain/sets.js';
 import { checkField, missingMessage } from '../domain/validate.js';
+import { LIBRARY } from '../data/library.js';
 import { Icon } from '../ui/Icon.jsx';
+import { WorkoutName } from '../ui/WorkoutName.jsx';
 import { go, href } from '../router.js';
 import { platesFor, barTypeOf, barShown, barChoices, platesOwned } from '../domain/plates.js';
 import { warmupSets } from '../domain/warmup.js';
@@ -144,7 +146,13 @@ export function Logger({ id }) {
         </section>
       )}
 
-      {session.exercises.length === 0 && <p class="muted body card">Add the exercises you did, then your sets.</p>}
+      {!focus && !session.planId && <WorkoutName key={id} session={session} />}
+      {session.exercises.length === 0 && (
+        <section class="card stack-3" aria-label="What did you do">
+          <p class="muted body">Add what you {live ? 'do' : 'did'}: any exercise, a run, a swim, a match. Not in the list? Add it as your own.</p>
+          <button class="btn-primary" onClick={() => setAdding(true)}><Icon name="plus" size={16} strokeWidth={2.2} />Add an exercise</button>
+        </section>
+      )}
 
       {!focus && blocks.map((block) => (block.group ? (
         <section key={block.key} class="superset" aria-label={`Superset ${block.group}`}>
@@ -169,12 +177,12 @@ export function Logger({ id }) {
       {focus && (
         <FocusPage
           session={session} at={at} show={show} open={open} blocks={blocks} cardProps={cardProps} live={live} finish={finish} finishText={editingPast ? 'Done' : late ? 'Save workout' : 'Finish workout'}
-          back={editingPast ? href('session', id) : href(late ? 'history' : 'today')} onAdd={() => setAdding(true)}
+          back={editingPast ? href('session', id) : href(late ? 'history' : 'today')} onAdd={() => setAdding(true)} own={!session.planId}
           onList={() => { setMeta('focusHint', true); setWorkoutView('list'); }} onDiscard={editingPast ? null : () => { setConfirmDiscard(true); document.querySelector('main')?.scrollTo(0, 0); }}
         />
       )}
 
-      {!focus && <button class="btn-secondary" onClick={() => setAdding(true)}><Icon name="plus" size={16} strokeWidth={2.2} />Add an exercise</button>}
+      {!focus && session.exercises.length > 0 && <button class="btn-secondary" onClick={() => setAdding(true)}><Icon name="plus" size={16} strokeWidth={2.2} />Add an exercise</button>}
       {adding && (
         <ExercisePicker
           title="Add an exercise"
@@ -315,7 +323,8 @@ function modelOf({ ex, last, noRest = false, unit, gym, bars, ownRest }) {
     if (s.kind === 'working') n += 1;
     return { set: s, label: s.kind === 'warmup' ? 'W' : s.kind === 'drop' ? 'D' : String(n), workingIndex: s.kind === 'working' ? n - 1 : null };
   });
-  const planRest = restFromNotes(ex.notes, ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120);
+  const sport = (ex.kind === 'time' || ex.kind === 'distance') && LIBRARY.find((l) => `k:${l.key}` === ex.historyKey)?.equipment === 'cardio';
+  const planRest = restFromNotes(ex.notes, sport ? 0 : ex.kind === 'time' || ex.kind === 'distance' ? 90 : 120); // nobody rests after a run unless the plan says so
   const rest = noRest ? 0 : ownRest ?? planRest;
   const anyDone = ex.sets.some((s) => s.completed);
   const lift = ex.libKey ? liftFor(`k:${ex.libKey}`) : null;
@@ -431,9 +440,9 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
       <div class={`set-grid head kind-${ex.kind}`}>
         <div aria-hidden="true">Set</div>
         <div>
-          <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch ${ex.name} to ${other}`} onClick={() => { saveTyping(); setExerciseUnit(ex.historyKey, other); }}>
+          {!noLoad(ex, rows, lastWorking) && <button type="button" class="unit-btn" aria-label={`Weights in ${unit}. Switch ${ex.name} to ${other}`} onClick={() => { saveTyping(); setExerciseUnit(ex.historyKey, other); }}>
             {unitLabels(ex.kind, unit, each)[0]}<Icon name="swap" size={12} strokeWidth={2.4} />
-          </button>
+          </button>}
         </div>
         <div aria-hidden="true">{unitLabels(ex.kind, unit)[1]}</div>
         <div aria-hidden="true">Done</div>
@@ -442,7 +451,7 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
         <SetRow
           key={set.id}
           set={set}
-          kind={ex.kind}
+          kind={ex.kind} bare={noLoad(ex, rows, lastWorking)}
           label={label}
           last={workingIndex !== null ? lastWorking[workingIndex] : null}
           step={steps && workingIndex !== null ? steps[workingIndex] ?? null : null}
@@ -462,6 +471,12 @@ function ExerciseCard({ ex, last, noRest = false, unit, gym, bars, askBar = fals
       </div>
     </section>
   );
+}
+
+/** A run or a match has no weight to enter (unless one was saved before, like a weighted vest). */
+function noLoad(ex, rows, last) {
+  if (ex.kind !== 'time' && ex.kind !== 'distance') return false;
+  return LIBRARY.find((l) => `k:${l.key}` === ex.historyKey)?.equipment === 'cardio' && ![...rows.map((r) => r.set), ...last].some((s) => s?.loadKg > 0);
 }
 
 function unitLabels(kind, unit, each = false) {
@@ -568,7 +583,7 @@ function useSet({ set, kind, last, rest, unit }) {
   return { a, b, ta, tb, setTa, setTb, msg, note, read, typing, save, tick };
 }
 
-function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, each = false, unit }) {
+function SetRow({ set, kind, bare = false, label, last, step, suggestedKg, rest, canRemove, each = false, unit }) {
   const { a, b, ta, tb, setTa, setTb, msg, typing, save, tick } = useSet({ set, kind, last, rest, unit });
   const shown = [msg[a], msg[b], msg.tick ? { level: 'error', text: msg.tick } : null].find(Boolean);
   const beat = set.completed && set.kind === 'working' && beatsLastTime(kind, set, last);
@@ -594,7 +609,7 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
         )}
       </div>
       <div class="cell">
-        <input
+        {!bare && <input
           class="num"
           inputmode="decimal"
           aria-label={`Set ${label} ${names[a]}`}
@@ -604,7 +619,7 @@ function SetRow({ set, kind, label, last, step, suggestedKg, rest, canRemove, ea
           aria-invalid={msg[a]?.level === 'error'}
           onInput={(e) => typing(a, e.currentTarget.value, setTa)}
           onBlur={() => save(a, ta)}
-        />
+        />}
         {beat && <span class="beat">+</span>}
       </div>
       <div class="cell">
@@ -672,7 +687,7 @@ function aimsFor({ ex, rows, lastWorking, hint, steps, unit }) {
   return out;
 }
 
-function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, finishText, back, onAdd, onList, onDiscard }) {
+function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, finishText, back, onAdd, own, onList, onDiscard }) {
   const all = session.exercises;
   const ex = all[at];
   const block = blocks.find((b) => b.items.some((x) => x.id === ex.id));
@@ -721,7 +736,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
       </header>
       <FocusExercise
         key={ex.id} {...cardProps(ex, block)} noRest={!!block.group && inBlock < block.items.length - 1} options={options} closeOptions={() => setOptions(false)}
-        onDone={onDone} saved={saved} undo={undo} auto={auto === true && live} upNext={upNext} later={later} show={show} live={live} finish={finish} onAdd={onAdd} onList={onList} onDiscard={onDiscard}
+        onDone={onDone} saved={saved} undo={undo} auto={auto === true && live} upNext={upNext} later={later} show={show} live={live} finish={finish} onAdd={onAdd} own={own} onList={onList} onDiscard={onDiscard}
         before={before} after={after} finishText={finishText}
       />
     </div>
@@ -732,7 +747,7 @@ function FocusPage({ session, at, show, open, blocks, cardProps, live, finish, f
 const shortSet = (kind, s, unit) => (isReps(kind) ? (kind === 'bodyweight' && !(s.loadKg > 0) ? `× ${s.reps}` : `${fmtW(s.loadKg, unit)} × ${s.reps}`) : setText(kind, s, unit));
 
 function FocusExercise(props) {
-  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, onList, onDiscard, before, after, finishText, saved, undo, auto, upNext } = props;
+  const { ex, tops, noRest, unit, bars, askBar, machineNote, ownRest, first, lastOne, options, closeOptions, onDone, later, show, live, finish, onAdd, own, onList, onDiscard, before, after, finishText, saved, undo, auto, upNext } = props;
   const m = modelOf(props);
   const { lastWorking, steps, rows, aims, rest, planRest, anyDone, barType, bar, owned, each, other, warm } = m;
   const [felt, setFelt] = useState(null); // { id: the set it's about, feel, text }
@@ -838,7 +853,7 @@ function FocusExercise(props) {
 
       {current ? (
         <FocusSet
-          key={current.set.id} set={current.set} label={current.label} name={name(current)} kind={ex.kind} unit={unit} each={each} flip={flip}
+          key={current.set.id} set={current.set} label={current.label} name={name(current)} kind={ex.kind} bare={noLoad(ex, rows, lastWorking)} unit={unit} each={each} flip={flip}
           last={current.workingIndex !== null ? lastWorking[current.workingIndex] ?? null : null} aim={aims.get(current.set.id)}
           rest={current.set.kind === 'warmup' ? (noRest ? 0 : 60) : rest} onDone={onDone} slot={slot} fresh={!!fresh} above={<>
             <Pills kind={ex.kind} rows={rows} current={current} name={name} unit={unit} />
@@ -869,10 +884,11 @@ function FocusExercise(props) {
         <>
           <div class="focus-now">
             <Pills kind={ex.kind} rows={rows} current={null} name={name} unit={unit} />
-            <div class="focus-say"><div class="focus-set-name">All {working.length} {working.length === 1 ? 'set' : 'sets'} done</div>{result}</div>
+            <div class="focus-say"><div class="focus-set-name">{working.length === 1 ? 'Done' : `All ${working.length} sets done`}</div>{result}</div>
           </div>
           <div class="focus-cta">
             {leaving ? <div class="focus-slot"><span role="status">Moving on in a moment</span><button type="button" class="slot-btn" onClick={() => setLeaving(false)}>Stay here</button></div> : slot}
+            {own && !later[0] && <button type="button" class="btn-secondary" onClick={onAdd}><Icon name="plus" size={16} strokeWidth={2.2} />Add another exercise</button>}
             <button type="button" class={`btn-primary btn-big${leaving ? ' leaving' : ''}`} style={{ '--move-on': `${MOVE_ON_MS}ms` }} onClick={onward}><span class="cta-text">{later[0] ? `Next: ${later[0].name}` : live ? 'Finish workout' : 'Save workout'}</span></button>
           </div>
         </>
@@ -901,7 +917,7 @@ function Pills({ kind, rows, current, name, unit }) {
   );
 }
 
-function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, onDone, slot, fresh, above, under: below }) {
+function FocusSet({ set, label, name, kind, bare = false, unit, each, flip, last, aim, rest, onDone, slot, fresh, above, under: below }) {
   const { a, b, ta, tb, setTa, setTb, msg, note, read, typing, save, tick } = useSet({ set, kind, last, rest, unit });
   const [busy, setBusy] = useState(false);
   // Empty boxes start with the aim, ready to change. After the hook's own reset, so it can't be wiped.
@@ -983,7 +999,7 @@ function FocusSet({ set, label, name, kind, unit, each, flip, last, aim, rest, o
       <div class="focus-now">
         {above}
         <div class="steppers">
-          {box(a, ta, setTa, 'decimal', (
+          {!bare && box(a, ta, setTa, 'decimal', (
             <button type="button" class="stepper-name" aria-label={`Weights in ${unit}. Switch to ${unit === 'lb' ? 'kg' : 'lb'}`} onClick={flip}>
               <span>{title[a]}</span><span class="stepper-unit">{unitLabels('weighted', unit, each)[0]}<Icon name="swap" size={12} strokeWidth={2.2} /></span>
             </button>

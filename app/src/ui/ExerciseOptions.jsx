@@ -4,7 +4,7 @@ import { NOTE_MAX, saveNote, saveRest } from '../data/exercisePrefs.js';
 import { Icon } from './Icon.jsx';
 
 const RESTS = [[30, '30 s'], [60, '1 min'], [90, '1½ min'], [120, '2 min'], [180, '3 min'], [240, '4 min'], [300, '5 min']];
-const restText = (s) => (s < 60 || s % 30 ? `${s} s` : `${Math.floor(s / 60)}${s % 60 ? '½' : ''} min`);
+const restText = (s) => (s === 0 ? 'None' : s < 60 || s % 30 ? `${s} s` : `${Math.floor(s / 60)}${s % 60 ? '½' : ''} min`);
 const TITLES = { note: 'Machine note', rest: 'Rest after each set', sets: 'Add a set', order: 'Change the order' };
 const SETS = [['working', 'Normal set', 'Counts towards your progress'], ['warmup', 'Warm-up set', 'Lighter, before the real ones'], ['drop', 'Drop set', 'Less weight, straight after the last one']];
 

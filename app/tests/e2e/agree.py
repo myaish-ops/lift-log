@@ -23,7 +23,7 @@ with sync_playwright() as p:
         pg.goto(U + '/#/today'); expect(pg.get_by_role('button', name='Start workout')).to_be_visible(); pg.wait_for_timeout(350)
         if pg.locator('.tobeat:not([open])').count(): (pg.locator('.tobeat summary').click(), pg.locator('.tobeat .list-row').first.wait_for())
         tips = {r.locator('.name').inner_text(): (r.locator('.chip').inner_text().strip() if r.locator('.chip').count() else '', r.locator('.muted.small').first.inner_text()) for r in pg.locator('.tobeat .list-row').all()}
-        pg.get_by_role('button', name='Start workout').click(); pg.wait_for_url('**/#/log/**'); pg.locator('section.exercise').first.wait_for(); pg.wait_for_timeout(250)
+        pg.get_by_role('button', name='Start workout').click(); pg.wait_for_timeout(150); early = pg.get_by_role('button', name=re.compile("^Next .*early$")); early.click() if early.count() else None; pg.wait_for_url('**/#/log/**'); pg.locator('section.exercise').first.wait_for(); pg.wait_for_timeout(250)
         for name, (tip, target) in tips.items():
             card = pg.get_by_role('region', name=name, exact=True).first; chip = card.locator('.chip-good'); w = chip.first.inner_text().strip() if chip.count() else ''; head = card.locator('.muted.small').first.inner_text()
             if w != tip: clash.append(f'{name}: Today "{tip}" / workout "{w}"')
@@ -33,7 +33,8 @@ with sync_playwright() as p:
             sets = card.locator('.set-grid:not(.head):not(.extra)')
             for s in range(sets.count()):
                 boxes = sets.nth(s).locator('input'); aim = sets.nth(s).locator('.set-msg.aim')
-                boxes.nth(0).fill(str(20 + 2.5 * (k + round_ - (s == 3)))); boxes.nth(1).fill(str(12 - s - (k % 3)) if 'reps' in (boxes.nth(1).get_attribute('aria-label') or '') else '1'); sets.nth(s).locator('.tick').click()
+                two = boxes.count() == 2; last = boxes.nth(1 if two else 0)  # a run has no weight
+                boxes.nth(0).fill(str(20 + 2.5 * (k + round_ - (s == 3)))) if two else None; last.fill(str(12 - s - (k % 3)) if 'reps' in (last.get_attribute('aria-label') or '') else '1'); sets.nth(s).locator('.tick').click()
         pg.get_by_role('button', name='Finish').click(); pg.wait_for_url('**/#/summary/**'); expect(pg.locator('#headline')).to_be_visible(); pg.wait_for_timeout(200)
         nxt = pg.get_by_role('region', name='Next time'); return {r.locator('.name').inner_text(): r.locator('.next-aim').inner_text() for r in nxt.locator('.list-row').all()}
     nexts = [do_day(0) for _ in range(5)]

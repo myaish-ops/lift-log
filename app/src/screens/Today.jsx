@@ -3,7 +3,7 @@ import { useLive } from '../lib/useLive.js';
 import { loadActivePlan } from '../data/plans.js';
 import { startSession, completedSessions, inProgressSession, exposuresFor } from '../data/sessions.js';
 import { formatTarget } from '../domain/workout.js';
-import { todaysDay, WEEKDAY } from '../domain/schedule.js';
+import { todaysDay, repeatedDay, WEEKDAY } from '../domain/schedule.js';
 import { formatSteps } from '../domain/pyramid.js';
 import { whatToBeat } from '../domain/progression.js';
 import { isComparable, countedSets } from '../domain/sets.js';
@@ -21,6 +21,7 @@ import { breakable } from '../lib/breakable.js';
 import { ACCOUNTS_ENABLED } from '../config.js';
 import { useUser } from './Account.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { AgainAsk } from '../ui/AgainAsk.jsx';
 import { go, href } from '../router.js';
 
 const dateLabel = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -36,17 +37,32 @@ export function Today() {
   const [picked, setPicked] = useState(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [again, setAgain] = useState(false);
 
   const today = localDateOf(new Date(), timeZone());
 
   if (plan === undefined || done === undefined || weekStartDay === undefined || answers === undefined) return <main class="screen" aria-busy="true" />;
+
+  // Anything that isn't in the plan: an empty workout to fill in.
+  const startOwn = async () => {
+    setBusy(true);
+    try { go('log', await startSession(null, null)); } finally { setBusy(false); }
+  };
+  const resumeCard = resume && (
+    <section class="hero hero-resume" aria-label="In progress">
+      <div class="kicker">In progress</div>
+      <DayName name={resume.dayName} />
+      <a class="btn-primary btn-big" href={`#/log/${resume.id}`}>Resume workout <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
+    </section>
+  );
 
   if (!plan) {
     return (
       <main class="screen">
         <Header />
         <UnsavedPlan draft={draft} />
-        <Guide step={1} />
+        {resumeCard}
+        {!resume && <Guide step={1} />}
         <section class="card">
           <div class="kicker">Get started</div>
           <div class="card-title">Choose a plan</div>
@@ -57,6 +73,7 @@ export function Today() {
             <a class="btn-secondary grow" href="#/import"><Icon name="upload" size={16} />Bring yours</a>
           </div>
         </section>
+        {!resume && <button class="btn-secondary" disabled={busy} onClick={startOwn}>Log a workout without a plan</button>}
       </main>
     );
   }
@@ -71,9 +88,11 @@ export function Today() {
   const day = plan.days[picked ?? missed?.position ?? nextPos];
   const answer = (what) => setMeta('missedDays', { ...(answers?.planId === plan.id ? answers : {}), planId: plan.id, [what]: today });
 
-  const start = async () => {
+  const repeat = repeatedDay({ planId: plan.id, days: plan.days, sessions: done, date: today, weekStart: weekStartDay, position: day.position });
+  const start = async (extra) => {
+    if (repeat !== null && extra === undefined) { setAgain(true); return; }
     setBusy(true);
-    try { go('log', await startSession(plan, day)); } finally { setBusy(false); }
+    try { go('log', await startSession(plan, day, { extra: extra === true })); } finally { setBusy(false); }
   };
   const tag = (d) => {
     if (!plansDay.byWeekday) return d.position === nextPos ? ' · next in rotation' : '';
@@ -106,13 +125,7 @@ export function Today() {
       {!resume && !ask && <Reminder done={done} today={today} />}
       {done.length === 0 && <Guide step={resume ? 3 : 2} />}
 
-      {resume && (
-        <section class="hero hero-resume" aria-label="In progress">
-          <div class="kicker">In progress</div>
-          <DayName name={resume.dayName} />
-          <a class="btn-primary btn-big" href={`#/log/${resume.id}`}>Resume workout <Icon name="arrowRight" size={18} strokeWidth={2.2} /></a>
-        </section>
-      )}
+      {resumeCard}
 
       {!resume && <section class={`hero${ask ? ' hero-ask' : ''}`} aria-label={ask ? 'Missed workout' : 'Workout'}>
         <div class="hero-kick">
@@ -126,14 +139,19 @@ export function Today() {
                 key={d.id}
                 role="listitem"
                 class={`choice${d.position === day.position ? ' choice-on' : ''}`}
-                onClick={() => { setPicked(d.position === nextPos && !plansDay.ask ? null : d.position); setPicking(false); }}
+                onClick={() => { setAgain(false); setPicked(d.position === nextPos && !plansDay.ask ? null : d.position); setPicking(false); }}
               >
                 <span class="choice-name">{d.name}</span>
                 <span class="muted small">{d.exercises.length} {d.exercises.length === 1 ? 'exercise' : 'exercises'}{tag(d)}</span>
               </button>
             ))}
+            <button role="listitem" class="choice" disabled={busy} onClick={startOwn}>
+              <span class="choice-name">Something else</span>
+              <span class="muted small">Not in your plan: other exercises, a run, a match</span>
+            </button>
           </div>
         )}
+        {!picking && <>
         <div class="hero-top">
           <div class="hero-text">
             <DayName name={day.name} />
@@ -144,19 +162,21 @@ export function Today() {
         {!ask && <Cheer day={day} done={done} today={today} weekStart={weekStartDay} />}
         {ask === 'missed' && <p class="body">You missed {WEEKDAY[missed.weekday]}'s workout. Do it now, or go on to {WEEKDAY[dayOfWeek(today)]}'s? You can still catch up on a free day.</p>}
         {ask === 'open' && <p class="body">Nothing planned today, and {WEEKDAY[missed.weekday]}'s workout is still open this week. Do it today?</p>}
-        {!ask && picked === null && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one.</p>}
+        {!ask && picked === null && plansDay.freeDay && <p class="muted body">Nothing planned today. This is your next one, or <button class="link-btn" disabled={busy} onClick={startOwn}>do something else</button>.</p>}
         {ask && (
           <div class="row-pair">
-            <button class="btn-primary grow" disabled={busy} onClick={start}>{ask === 'missed' ? 'Do it now' : 'Do it today'}</button>
+            <button class="btn-primary grow" disabled={busy} onClick={() => start()}>{ask === 'missed' ? 'Do it now' : 'Do it today'}</button>
             <button class="btn-secondary grow" onClick={() => answer(ask === 'missed' ? 'later' : 'dropped')}>{ask === 'missed' ? `Go to ${WEEKDAY[dayOfWeek(today)]}` : 'Skip for this week'}</button>
           </div>
         )}
         {!ask && <ToBeat day={day} />}
-        {!ask && (
-          <button class="btn-primary btn-big" disabled={busy} onClick={start}>
+        {!ask && again && repeat !== null && <AgainAsk weekday={WEEKDAY[repeat]} busy={busy} onPick={start} />}
+        {!ask && !(again && repeat !== null) && (
+          <button class="btn-primary btn-big" disabled={busy} onClick={() => start()}>
             Start workout <Icon name="arrowRight" size={18} strokeWidth={2.2} />
           </button>
         )}
+        </>}
       </section>}
     </main>
   );

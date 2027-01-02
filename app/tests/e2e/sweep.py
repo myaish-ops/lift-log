@@ -8,6 +8,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage4 import FakeSupabase, SUPA
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from fixtures import start  # noqa: E402
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 from fixtures import load_2027
 U='http://localhost:4184'
@@ -26,7 +27,7 @@ with sync_playwright() as p:
     pg.goto(U+'/#/today'); shot('today-empty')
     load_2027(pg, U); shot('today')
     # Logger: finish with nothing
-    pg.get_by_role('button', name='Start workout').click()
+    start(pg)
     pg.get_by_role('button', name='Finish').click()
     expect(pg.get_by_text('No sets are ticked yet.')).to_be_visible(); shot('logger-empty-finish')
     pg.get_by_role('button', name='Keep logging').click()
@@ -67,7 +68,7 @@ with sync_playwright() as p:
     pg.get_by_role('button', name='Save as new version').click(); pg.wait_for_timeout(500); shot('plan-v2')
     # Today with superset: start Monday, check superset block
     pg.goto(U+'/#/today'); pg.get_by_role('button', name='Pick another day').click(); pg.get_by_role('listitem').first.click()
-    pg.get_by_role('button', name='Start workout').click()
+    start(pg)
     try: expect(pg.get_by_role('region', name='Superset A')).to_be_visible()
     except Exception: errs.append('logger: superset A not shown')
     shot('logger-superset')

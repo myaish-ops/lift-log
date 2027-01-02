@@ -1,6 +1,6 @@
 {
   "name": "lift-log",
-  "version": "2.7.1",
+  "version": "2.8.0",
   "private": true,
   "description": "Lift Log v2 — your training, measured over time.",
   "type": "module",

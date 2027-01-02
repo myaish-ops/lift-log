@@ -3,11 +3,13 @@ import { useRef, useState } from 'preact/hooks';
 import { useLive } from '../lib/useLive.js';
 import { loadActivePlan, listCustomExercises } from '../data/plans.js';
 import { rowsFromCsv } from '../data/planDraft.js';
-import { startSession, lateSession, discardSession } from '../data/sessions.js';
+import { startSession, lateSession, discardSession, completedSessions } from '../data/sessions.js';
 import { matchAll, countNew, saveHistory, listImports, removeImport, SOURCES } from '../data/historyImport.js';
 import { readHistory } from '../domain/historyImport.js';
 import { localDateOf, addDays } from '../domain/dates.js';
-import { timeZone } from '../data/db.js';
+import { repeatedDay, WEEKDAY } from '../domain/schedule.js';
+import { AgainAsk } from '../ui/AgainAsk.jsx';
+import { timeZone, getMeta } from '../data/db.js';
 import { loadUnits } from '../data/units.js';
 import { ExercisePicker } from '../ui/ExercisePicker.jsx';
 import { Icon } from '../ui/Icon.jsx';
@@ -40,17 +42,20 @@ function Head({ title, kicker }) {
 
 export function MissedWorkout() {
   const today = localDateOf(new Date(), timeZone());
-  const data = useLive(async () => ({ plan: await loadActivePlan(), open: await lateSession() }), []);
+  const data = useLive(async () => ({ plan: await loadActivePlan(), open: await lateSession(), done: await completedSessions(), weekStart: (await getMeta('weekStart')) ?? 1 }), []);
+  const [again, setAgain] = useState(null); // a day already done that week, waiting for an answer
   const [date, setDate] = useState(addDays(today, -1));
   const [error, setError] = useState('');
   const busy = useRef(false);
   if (data === undefined) return <main class="screen" aria-busy="true" />;
-  const { plan, open } = data;
-  const begin = async (day) => {
+  const { plan, open, done, weekStart } = data;
+  const begin = async (day, extra) => {
     if (!date || date > today || date < '2000-01-01') { setError('Pick today or an earlier day'); return; }
+    const weekday = day && extra === undefined ? repeatedDay({ planId: plan.id, days: plan.days, sessions: done, date, weekStart, position: day.position }) : null;
+    if (weekday !== null) { setAgain({ day, weekday }); return; }
     if (busy.current) return;
     busy.current = true;
-    go('log', await startSession(day ? plan : null, day, { date }));
+    go('log', await startSession(day ? plan : null, day, { date, extra: extra === true }));
   };
   return (
     <main class="screen">
@@ -65,9 +70,10 @@ export function MissedWorkout() {
         <>
           <label class="field">
             <span class="field-label">When was it?</span>
-            <input class="text-input" type="date" value={date} max={today} aria-invalid={!!error} onInput={(e) => { setDate(e.currentTarget.value); setError(''); }} />
+            <input class="text-input" type="date" value={date} max={today} aria-invalid={!!error} onInput={(e) => { setDate(e.currentTarget.value); setError(''); setAgain(null); }} />
             {error && <span class="field-msg" role="alert">{error}</span>}
           </label>
+          {again && <AgainAsk weekday={WEEKDAY[again.weekday]} onPick={(extra) => begin(again.day, extra)} />}
           <section class="stack-3" aria-labelledby="which-h">
             <h2 class="h2" id="which-h">What did you do?</h2>
             <div class="choices">
@@ -79,7 +85,7 @@ export function MissedWorkout() {
               ))}
               <button class="choice" onClick={() => begin(null)}>
                 <span class="choice-name">Something else</span>
-                <span class="muted small">Pick the exercises yourself</span>
+                <span class="muted small">Not in your plan: other exercises, a run, a match</span>
               </button>
             </div>
           </section>

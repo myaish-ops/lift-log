@@ -197,6 +197,26 @@ const RAW = [
   ['Elliptical', 'time', 'cardio', '', '', ['cross trainer']],
   ['Stair climber', 'time', 'cardio', '', '', ['stairmaster', 'stair master']],
   ['Jump rope', 'time', 'cardio', '', '', ['skipping', 'skipping rope']],
+
+  // ---- outdoors, sport and classes: logged in minutes
+  ['Outdoor run', 'time', 'cardio', '', '', ['outdoor running', 'road run', 'jog', 'jogging']],
+  ['Walking', 'time', 'cardio', '', '', ['walk', 'outdoor walk', 'brisk walk']],
+  ['Hiking', 'time', 'cardio', '', '', ['hike', 'trek', 'trekking']],
+  ['Outdoor cycling', 'time', 'cardio', '', '', ['bike ride', 'road cycling']],
+  ['Swimming', 'time', 'cardio', '', '', ['swim']],
+  ['Surfing', 'time', 'cardio', '', '', ['surf']],
+  ['Football', 'time', 'cardio', '', '', ['soccer', 'futsal']],
+  ['Cricket', 'time', 'cardio', '', '', []],
+  ['Badminton', 'time', 'cardio', '', '', []],
+  ['Tennis', 'time', 'cardio', '', '', ['padel']],
+  ['Basketball', 'time', 'cardio', '', '', []],
+  ['Volleyball', 'time', 'cardio', '', '', []],
+  ['Rugby', 'time', 'cardio', '', '', []],
+  ['Boxing', 'time', 'cardio', '', '', ['kickboxing', 'martial arts']],
+  ['HIIT class', 'time', 'cardio', '', '', ['hiit', 'circuit training', 'crossfit']],
+  ['Yoga', 'time', 'cardio', '', '', []],
+  ['Pilates', 'time', 'cardio', '', '', []],
+  ['Stretching', 'time', 'cardio', '', '', ['mobility', 'mobility work']],
 ];
 
 /**
@@ -403,7 +423,7 @@ export const GROUPS = [
   ['arms', 'Arms', ['biceps', 'triceps', 'forearms']],
   ['legs', 'Legs', ['quads', 'hamstrings', 'glutes', 'adductors', 'calves']],
   ['core', 'Core', ['abs', 'obliques']],
-  ['cardio', 'Cardio', []],
+  ['cardio', 'Cardio and sport', []],
 ];
 
 /** The group an exercise is browsed under: its first main muscle, or Cardio for timed and distance work. */

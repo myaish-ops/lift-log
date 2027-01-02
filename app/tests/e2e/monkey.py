@@ -2,6 +2,7 @@
 python3 tests/e2e/monkey.py [rounds] [first seed]   (build on :4184)"""
 import random, re, sys
 from playwright.sync_api import sync_playwright
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from fixtures import start  # noqa: E402
 U = 'http://localhost:4184'; ROUNDS = int(sys.argv[1]) if len(sys.argv) > 1 else 8; SEED = int(sys.argv[2]) if len(sys.argv) > 2 else 1; STEPS = 170
 STATE = """() => new Promise((res) => { const q = indexedDB.open('liftlog-demo'); q.onsuccess = () => { const d = q.result; const t = d.transaction(['sets', 'sessions', 'sessionExercises']); const o = {}; let n = 3; for (const k of ['sets', 'sessions', 'sessionExercises']) { const g = t.objectStore(k).getAll(); g.onsuccess = () => { o[k] = g.result; n -= 1; if (!n) { d.close(); res(o); } }; } }; })"""
 LIST = """(root) => { document.querySelectorAll('[data-mk]').forEach((e) => e.removeAttribute('data-mk')); const top = document.querySelector(root); let n = 0; const out = [];
@@ -17,7 +18,7 @@ with sync_playwright() as p:
         pg.on('pageerror', lambda e: fail(f'page error {e}')); pg.on('console', lambda m: fail(f'console {m.text}') if m.type == 'error' else None)
         pg.goto(U + '/?demo'); pg.locator('.hero-name').wait_for(); focus = seed % 3 != 0
         pg.goto(U + '/#/settings'); pg.get_by_role('radio', name=rnd.choice(['Dark', 'Midnight', 'Black', 'Light']), exact=True).click(); pg.get_by_role('radio', name='Focus' if focus else 'List', exact=True).click(); pg.wait_for_timeout(150); pg.goto(U + '/#/today'); pg.wait_for_timeout(400)
-        s = pg.get_by_role('button', name=re.compile('Start workout|Do it')); s.first.click(); pg.wait_for_url('**/#/log/**')
+        d = pg.get_by_role('button', name=re.compile('^Do it')); (d.first.click() if d.count() else start(pg)); pg.wait_for_url('**/#/log/**')
         for n in range(STEPS):
             if '#/log/' not in pg.url and rnd.random() < 0.35: pg.goto(U + '/#/today'); pg.wait_for_timeout(120); x = pg.get_by_role('link', name=re.compile('Resume')); (x.first.click(), trail.append('resume')) if x.count() else None; pg.wait_for_timeout(120)
             root = '[role=dialog]' if pg.locator('[role=dialog]').count() else '#app'

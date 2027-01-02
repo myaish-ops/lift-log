@@ -32,3 +32,11 @@ def pick_day(pg, name):
     """Shows a day of the plan on Today, whatever weekday the test runs on."""
     pg.get_by_role('button', name='Pick another day').click()
     pg.get_by_role('listitem').filter(has_text=name).click()
+
+def start(pg, extra=True):
+    """Starts the workout Today shows. If that day is already done this week, the app asks what this one is: an extra, or next week's early."""
+    pg.get_by_role('button', name='Start workout').first.click()
+    pg.wait_for_function("() => location.hash.startsWith('#/log/') || [...document.querySelectorAll('[role=alert] button')].some((b) => b.textContent === 'An extra')")
+    if '#/log/' not in pg.url:
+        pg.locator('[role=alert] button').nth(0 if extra else 1).click()
+    pg.wait_for_function("() => location.hash.startsWith('#/log/')")

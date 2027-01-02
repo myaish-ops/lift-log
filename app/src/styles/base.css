@@ -824,6 +824,7 @@ button.focus-sub { min-height: 40px; margin: -4px 0; } .focus-sub svg { color: v
 /* The quiet line above the button: what was just saved, or what's next. Always the same height. */
 .focus-slot { min-height: 28px; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; color: var(--text-muted); text-align: center; }
 .focus-slot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-cta > .btn-secondary { margin-bottom: 8px; }
 .slot-btn { flex: none; min-height: 44px; margin: -8px 0; padding: 0 10px; border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 700; }
 .did-line.best { position: relative; isolation: isolate; color: var(--best); } .did-line .burst { left: 50%; z-index: -1; } .did-line .burst i { width: 7px; height: 7px; }
 .stepper > button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

@@ -9,6 +9,7 @@ import { loadUnits } from '../data/units.js';
 import { round1 } from '../domain/e1rm.js';
 import { Icon } from '../ui/Icon.jsx';
 import { href } from '../router.js';
+import { WorkoutName } from '../ui/WorkoutName.jsx';
 import { setsLine } from '../data/progress.js';
 import { CountUp } from '../ui/CountUp.jsx';
 import { drawWorkoutCard, shareCard } from '../lib/shareCard.js';
@@ -83,6 +84,7 @@ export function Summary({ id, mode = 'summary' }) {
         </section>
       )}
 
+      {!session.planId && <WorkoutName key={id} session={session} />}
       {mode === 'summary' && <ExtraLifts session={session} rows={rows} />}
 
       <div class="tiles">

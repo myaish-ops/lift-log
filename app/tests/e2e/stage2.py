@@ -50,6 +50,7 @@ with sync_playwright() as p:
     pg.get_by_role("listitem").filter(has_text="Monday").click()
     expect(pg.get_by_text("Same weight, one more rep on set 2").first).to_be_visible()
     pg.get_by_role("button", name="Start workout").click()
+    pg.get_by_role("button", name="An extra").click()  # Monday again in the same week
     card = pg.get_by_role("region", name="Incline dumbbell press")
     expect(card.get_by_label("Set 1 weight in kilograms")).to_have_attribute("placeholder", "22")
     card.get_by_role("button", name="Mark set 1 done").click()  # one tap repeats last time

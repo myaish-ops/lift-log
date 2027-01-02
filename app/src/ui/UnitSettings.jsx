@@ -12,7 +12,7 @@ export function UnitSetting({ unit }) {
           <button key={u} type="button" role="radio" aria-checked={unit === u} class={unit === u ? 'on' : ''} onClick={() => setMeta('unit', u)}>{label}</button>
         ))}
       </div>
-      <span class="field-hint">For the whole app. Your logged weights are converted, not changed. If one machine uses the other unit, tap the kg or lb above its weights during a workout.</span>
+      <span class="field-hint">For the whole app. Your logged weights are converted, not changed. If one machine uses the other unit, tap the kg or lb by its weight during a workout.</span>
     </div>
   );
 }

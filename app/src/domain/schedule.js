@@ -29,6 +29,19 @@ export function weekdayPlan(days) {
 }
 
 /**
+ * Is this plan day already done in the week of `date`? Then doing it again is either extra, or next week's done early.
+ * @returns {number|null} its weekday, or null when there is nothing to ask
+ */
+export function repeatedDay({ planId, days, sessions, date, weekStart = 1, position }) {
+  if (!weekdayPlan(days)) return null;
+  const from = weekStartOf(date, weekStart);
+  const wd = weekdayOf(days[position].name);
+  const again = sessions.some((s) => s.planId === planId && !s.extra && s.localDate >= from && s.localDate < addDays(from, 7)
+    && (weekdayOf(s.dayName) ?? weekdayOf(days[s.dayPosition]?.name)) === wd);
+  return again ? wd : null;
+}
+
+/**
  * @param {{ planId: string, days: {name: string, position: number}[], planFrom: string,
  *   sessions: {planId: string|null, dayName: string, dayPosition: number|null, localDate: string}[],
  *   today: string, weekStart?: number, answers?: {planId: string, later?: string, dropped?: string}|null }} o
@@ -40,14 +53,15 @@ export function weekdayPlan(days) {
  */
 export function todaysDay({ planId, days, planFrom, sessions, today, weekStart = 1, answers = null }) {
   const mine = sessions.filter((s) => s.planId === planId && s.localDate <= today);
-  const inOrder = nextDayPosition(days.length, mine[0]?.dayPosition ?? null);
+  const inOrder = nextDayPosition(days.length, (mine.find((s) => !s.extra) ?? mine[0])?.dayPosition ?? null);
   const map = weekdayPlan(days);
   if (!map) return { byWeekday: false, position: inOrder, isToday: false, freeDay: false, doneToday: false, ask: null, missed: [], donePositions: [] };
 
   const from = weekStartOf(today, weekStart);
   // By the name it was logged under, so changing the plan's order during the week mixes nothing up.
   const dayOf = (s) => weekdayOf(s.dayName) ?? weekdayOf(days[s.dayPosition]?.name);
-  const times = (wd, a, b) => mine.filter((s) => s.localDate >= a && s.localDate < b && dayOf(s) === wd).length;
+  // Extra ones don't stand in for next week's.
+  const times = (wd, a, b) => mine.filter((s) => !s.extra && s.localDate >= a && s.localDate < b && dayOf(s) === wd).length;
   const lastWeek = (wd) => times(wd, addDays(from, -7), from);
   // Done twice last week: the second was this week's, done early.
   const done = (wd) => times(wd, from, addDays(from, 7)) > 0 || lastWeek(wd) > 1;

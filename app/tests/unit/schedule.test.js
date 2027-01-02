@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { todaysDay, weekdayOf, weekdayPlan } from '../../src/domain/schedule.js';
+import { todaysDay, repeatedDay, weekdayOf, weekdayPlan } from '../../src/domain/schedule.js';
 
 const NAMES = ['Monday – Upper', 'Tuesday – Lower', 'Wednesday – Pull', 'Thursday – Push', 'Friday – Legs'];
 const days = NAMES.map((name, position) => ({ name, position }));
@@ -72,4 +72,18 @@ test('done ahead: Tuesday trained on Monday', () => {
 test('a week that starts on Sunday', () => {
   assert.equal(on('2027-01-02', [], { weekStart: 0 }).ask, 'open');
   assert.equal(on('2027-01-03', [], { weekStart: 0 }).ask, null);
+});
+
+test('the same day twice in a week: early counts for next week, extra does not', () => {
+  const full = NAMES.map((_, i) => s(`2026-12-${28 + i}`.replace('2026-12-32', '2027-01-01'), i)); // Monday to Friday
+  const sat = '2027-01-02';
+  const ask = (position, done = full) => repeatedDay({ planId: 'p', days, sessions: done, date: sat, position });
+  assert.equal(ask(0), 1); assert.equal(ask(4), 5);
+  assert.equal(ask(0, full.slice(1)), null, 'not done yet this week: nothing to ask');
+  assert.equal(ask(0, [{ ...s('2026-12-28', 0), planId: 'other' }]), null);
+  const monday = (extra) => on('2027-01-04', [...full, { ...s(sat, 0), ...(extra ? { extra: true } : {}) }]);
+  let r = monday(false); assert.equal(r.isToday, false, 'done early: Monday is free');
+  r = monday(true); assert.equal(r.isToday, true, 'an extra: Monday is still Monday'); assert.equal(r.position, 0); assert.equal(r.ask, null);
+  r = on(sat, [...full, { ...s(sat, 2), extra: true }]); assert.equal(r.position, 0, 'after an extra, next is still Monday');
+  assert.equal(repeatedDay({ planId: 'p', days: [{ name: 'Push' }], sessions: full, date: sat, position: 0 }), null, 'plans without weekdays never ask');
 });

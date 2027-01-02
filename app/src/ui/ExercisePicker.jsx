@@ -9,7 +9,7 @@ const KINDS = [
   ['weighted', 'Weight × reps'],
   ['bodyweight', 'Bodyweight reps (+ extra weight)'],
   ['assisted', 'Assisted reps (assist weight)'],
-  ['time', 'Time'],
+  ['time', 'Time (cardio, sport, classes)'],
   ['distance', 'Distance'],
 ];
 
@@ -59,7 +59,7 @@ export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick
                 ref={input}
                 type="search"
                 aria-label="Search exercises"
-                placeholder="Search, e.g. incline press"
+                placeholder="Search, e.g. incline press or football"
                 value={q}
                 onInput={(e) => setQ(e.currentTarget.value)}
               />
@@ -103,7 +103,7 @@ export function ExercisePicker({ title = 'Choose an exercise', note = '', onPick
 
 export function muscleLine(ex) {
   const names = ex.primary.map((m) => MUSCLES[m]);
-  if (names.length === 0) return ex.kind === 'time' ? 'Cardio · time' : ex.kind === 'distance' ? 'Distance' : 'No muscles set';
+  if (names.length === 0) return ex.kind === 'time' ? 'Time' : ex.kind === 'distance' ? 'Distance' : 'No muscles set';
   return names.join(', ');
 }
 

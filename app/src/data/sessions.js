@@ -11,7 +11,7 @@ import { groupKeys } from './progress.js';
 const nowIso = () => new Date().toISOString();
 
 /** Starts a session for a plan day, copying the plan's names and targets so later plan edits never change it. */
-export async function startSession(plan, day, { date = null } = {}) {
+export async function startSession(plan, day, { date = null, extra = false } = {}) {
   const sessionId = newId();
   const startedAt = date ? await lateStart(date) : nowIso();
   let open = null;
@@ -35,6 +35,7 @@ export async function startSession(plan, day, { date = null } = {}) {
       status: date ? 'late' : 'in_progress',
       lightDay: false,
       notes: '',
+      ...(extra ? { extra: true } : {}), // the same day again in one week, on top: next week's is still to do
     });
     for (const [i, ex] of (day?.exercises ?? []).entries()) {
       const seId = newId();
@@ -162,6 +163,11 @@ export async function loadSession(id) {
   return { ...session, exercises };
 }
 
+/** A workout that isn't from a plan can have any name. */
+export async function nameSession(id, name) {
+  await db.sessions.where('id').equals(id).filter((s) => !s.planId).modify({ dayName: name.trim().slice(0, 60) || 'Workout' });
+}
+
 export async function completedSessions() {
   const list = await db.sessions.where('status').equals('completed').toArray();
   return list.sort((a, b) => (b.startedAt > a.startedAt ? 1 : -1));
@@ -241,7 +247,9 @@ export async function swapExercise(sessionExerciseId, exercise) {
 export async function addExercise(sessionId, exercise) {
   const id = newId();
   const last = (await exposuresFor({ name: exercise.name, libKey: exercise.key ?? null }, { excludeSessionId: sessionId })).at(-1);
-  const n = Math.min(8, Math.max(1, last ? countedSets(last).length : 3));
+  // A run or a match is one go; a lift starts with three sets.
+  const oneGo = (exercise.kind === 'time' || exercise.kind === 'distance') && !exercise.primary?.length;
+  const n = Math.min(8, Math.max(1, last ? countedSets(last).length : oneGo ? 1 : 3));
   await db.transaction('rw', db.sessionExercises, db.sets, async () => {
     const there = await db.sessionExercises.where('sessionId').equals(sessionId).toArray();
     await db.sessionExercises.add({

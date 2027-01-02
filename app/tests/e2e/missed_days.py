@@ -27,7 +27,7 @@ with sync_playwright() as p:
     pg.clock.set_fixed_time('2027-01-01T18:00:00+05:30'); load_2027(pg, U)
     check(title().startswith('Friday') and 'TODAY' in card().upper() and 'missed' not in card().lower(), 'a plan made on Friday shows Friday, with nothing missed')
     day(2); check('still open this week' in card() and title().startswith('Friday'), "Saturday: Friday's workout is offered"); pg.get_by_role('button', name='Skip for this week').click()
-    expect(pg.get_by_text('Nothing planned today. This is your next one.')).to_be_visible(); check(title().startswith('Monday'), 'skipped: Monday is next'); shot('free')
+    expect(pg.get_by_text('Nothing planned today. This is your next one').first).to_be_visible(); check(title().startswith('Monday'), 'skipped: Monday is next'); shot('free')
     day(3); check('still open' not in card(), 'Sunday: not offered again')
     day(4); check(title().startswith('Monday') and 'TODAY' in card().upper(), 'Monday shows Monday')
     # Monday missed

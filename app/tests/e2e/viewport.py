@@ -8,6 +8,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fixtures import plan_2027_csv
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from fixtures import start  # noqa: E402
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import listview  # noqa: E402,F401
 
 U = 'http://localhost:4184'
@@ -59,7 +60,7 @@ with sync_playwright() as p:
 
     # Focus: the box being typed in is never behind the button (his iPhone: 371 px left with the keypad open)
     pg2 = b.new_context(viewport={'width': 390, 'height': 645}, service_workers='block'); pg2.add_init_script(FAKE_VV); f = pg2.new_page(); f.set_default_timeout(8000); f.on('pageerror', lambda e: errors.append(str(e)))
-    f.goto(U + '/?demo'); f.locator('.hero-name').wait_for(); ask = f.locator('.hero-ask .btn-secondary'); ask.first.click() if ask.count() else None; f.get_by_role('button', name='Start workout').click(); f.locator('.steppers').wait_for()
+    f.goto(U + '/?demo'); f.locator('.hero-name').wait_for(); ask = f.locator('.hero-ask .btn-secondary'); ask.first.click() if ask.count() else None; start(f); f.locator('.steppers').wait_for()
     for left in (371, 330):
         for label in ('weight in', 'reps'):
             i = f.locator(f'.steppers input[aria-label*="{label}"]'); i.focus(); f.evaluate(f'() => window.__vv({left}, 0)'); f.wait_for_timeout(200)

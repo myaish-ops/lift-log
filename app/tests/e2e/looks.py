@@ -2,6 +2,7 @@
 python3 tests/e2e/looks.py [shots dir]   (build on :4184)"""
 import os, re, sys
 from playwright.sync_api import sync_playwright, expect
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); from fixtures import start  # noqa: E402
 U = 'http://localhost:4184'; SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 if SHOTS: os.makedirs(SHOTS, exist_ok=True)
 READ = r"""() => {
@@ -44,12 +45,14 @@ with sync_playwright() as p:
         at('progress'); x = pg.get_by_role('link', name=re.compile('Monthly recap')); x.click(); see('recap')
         at('progress'); x = pg.locator('main a[href*="lift"], main a[href*="exercise"]'); (x.first.click(), see('lift')) if x.count() else None
         at('today'); a = pg.locator('.hero-ask .btn-secondary'); pg.wait_for_timeout(300); a.first.click() if a.count() else None; pg.locator('.tobeat summary').click(); see('today-open')
-        pg.get_by_role('button', name='Start workout').click(); pg.locator('.focus-cta').wait_for(); see('focus'); pg.locator('.focus-cta .btn-big').click(); see('focus-asked'); pg.locator('.feel').first.click(); see('focus-said'); pg.locator('button.focus-sub').click(); see('focus-past'); pg.locator('button.focus-sub').click()
+        start(pg); pg.locator('.focus-cta').wait_for(); see('focus'); pg.locator('.focus-cta .btn-big').click(); see('focus-asked'); pg.locator('.feel').first.click(); see('focus-said'); pg.locator('button.focus-sub').click(); see('focus-past'); pg.locator('button.focus-sub').click()
         pg.get_by_role('button', name=re.compile('^Options for')).click(); see('options'); pg.locator('.opt-row', has_text='Rest').click(); see('options-rest'); pg.get_by_role('button', name='Close').click()
         for _ in range(3): pg.wait_for_timeout(650); pg.locator('.focus-cta .btn-big').click()
         see('focus-all-done'); pg.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('button', name='Add an exercise').click(); see('picker'); pg.keyboard.press('Escape'); x = pg.get_by_role('dialog').get_by_role('button', name='Close'); x.click() if x.count() else None
         pg.get_by_role('button', name=re.compile('^Options for')).click(); pg.get_by_role('button', name='See the whole workout').click(); see('list')
-        pg.get_by_role('button', name='Finish').click(); pg.wait_for_url('**/#/summary/**'); see('summary'); c.close()
+        pg.get_by_role('button', name='Finish').click(); pg.wait_for_url('**/#/summary/**'); see('summary');
+        at('today'); pg.locator('.pick-day').click(); see('pick-day'); pg.get_by_role('listitem').first.click(); pg.get_by_role('button', name='Start workout').click(); pg.wait_for_timeout(250); (see('again') if pg.get_by_role('button', name='An extra').count() else pg.get_by_role('button', name=re.compile('^Options for')).click() or pg.get_by_role('button', name='Discard this workout').click() or pg.get_by_role('button', name='Discard', exact=True).click() or pg.wait_for_url('**/#/today'))
+        at('today'); pg.locator('.pick-day').click(); pg.get_by_role('listitem').filter(has_text='Something else').click(); pg.get_by_role('region', name='What did you do').wait_for(); see('own-empty'); pg.get_by_role('region', name='What did you do').get_by_role('button').click(); pg.get_by_role('listitem').filter(has_text='Yoga').first.click(); pg.locator('.steppers input').first.fill('20'); pg.locator('.focus-cta .btn-big').click() if pg.locator('.focus-page').count() else pg.locator('.tick').first.click(); see('own-done') c.close()
     b.close()
 print(f'{seen} screens'); [print(' ', x) for x in dict.fromkeys(bad)]; [print('  ERROR', x) for x in dict.fromkeys(errors)]
 if bad or errors: raise SystemExit(f'LOOKS: {len(set(bad))} findings, {len(set(errors))} errors')
