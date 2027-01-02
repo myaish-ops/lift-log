@@ -112,7 +112,7 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='Restore', exact=True).click()
         expect(pg.get_by_text('Restored')).to_be_visible()
         load_2027(pg, U); audit('today')
-        pg.get_by_role('button', name='Pick another day').click(); audit('today-pick-day')
+        pg.get_by_role('button', name='Pick another day').click(); audit('today-pick-day'); pg.get_by_role('button', name='Pick another day').click()
         pg.goto(U + '/#/today')
         pg.get_by_role('button', name='Start workout').click(); pg.wait_for_function("() => location.hash.startsWith('#/log/')")
         card = pg.locator('section.card.exercise').first
@@ -199,7 +199,7 @@ with sync_playwright() as p:
         extra = pg.get_by_role('region', name='Leg press', exact=True).last; extra.get_by_label(re.compile('^Set 1 weight')).fill('200'); extra.get_by_label('Set 1 reps').fill('10'); extra.get_by_role('button', name='Mark set 1 done').click()
         pg.get_by_role('button', name='Finish').click(); expect(pg.get_by_role('region', name='Added exercises')).to_be_visible(); audit('summary-extra')
         pg.goto(U + '/#/starters'); audit('starters'); pg.goto(U + '/#/starters/ppl-upper-lower-5'); audit('starter')
-        pg.goto(U + '/#/missed'); audit('missed'); pg.get_by_role('button', name=re.compile('Something else')).click(); pg.wait_for_function("() => location.hash.startsWith('#/log/')"); audit('missed-log')
+        pg.goto(U + '/#/missed'); audit('missed'); pg.get_by_role('button', name=re.compile('Something else')).click(); pg.wait_for_function("() => location.hash.startsWith('#/log/')"); audit('missed-log'); pg.get_by_role('region', name='What did you do').get_by_role('button').click(); pg.get_by_role('listitem').filter(has_text='Yoga').first.click(); pg.wait_for_timeout(300); audit('own-sport')
         pg.goto(U + '/#/history'); audit('history-unfinished'); pg.goto(U + '/#/bring'); audit('bring')
         csv = os.path.join(tempfile.mkdtemp(), 'h.csv')
         open(csv, 'w').write('Date,Exercise,Weight,Reps\n03/04/2026,Incline Bench Press (Smith Machine),50,8\n04/04/2026,A very long exercise name from some other app (Single Arm Cable Crossbody),20,12\n05/04/2026,Squat,,')
